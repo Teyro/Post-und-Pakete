@@ -20,12 +20,23 @@ struct DetailAnsicht: View {
     @State private var foto: Image?
     @State private var fragt = false
     @State private var vorzeigen = false
+    @State private var nummerEintragen = false
+    @State private var neueNummer = ""
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 kopf
                 if let live = kern.mehr[sendung.nummer]?.live, !live.isEmpty, !sendung.fertig, sendung.stand != "abholbereit" { LiveKarte(text: live, zeit: kern.mehr[sendung.nummer]?.liveZeit) }
+                if !sendung.zoll.isEmpty && !sendung.fertig {
+                    HinweisKarte(symbol: "eurosign.circle.fill", farbe: .orange, titel: T("Zoll %1", sendung.zoll),
+                                 text: sendung.zollBar ? T("Bitte bar bereithalten – der Bote kassiert an der Tür.") : T("Wird bei der Zustellung fällig."))
+                }
+                if let tage = Hinweise.stocktSeit(sendung) {
+                    HinweisKarte(symbol: "hourglass", farbe: .red, titel: T("Seit %1 Tagen keine neue Meldung", "\(tage)"),
+                                 text: T("Das Paket hängt vermutlich fest. Beim Paketdienst lässt sich nachforschen."),
+                                 link: Hinweise.nachforschung(sendung.dienst).map { (T("Nachforschen"), $0) })
+                }
                 if sendung.zumAbholen { AbholKarte(kern: kern, sendung: sendung) }
                 if let bis = sendung.rueckgabeBis, bis >= Calendar.current.startOfDay(for: Date()) { RueckgabeKarte(kern: kern, sendung: sendung, bis: bis) }
                 if !sendung.zumAbholen && !anzeige.ereignisse.filter({ !$0.ort.isEmpty }).isEmpty {
@@ -42,7 +53,7 @@ struct DetailAnsicht: View {
             .frame(maxWidth: 680, alignment: .leading)
             .frame(maxWidth: .infinity)
         }
-        .navigationTitle(sendung.titel)
+        .navigationTitle(Hinweise.titel(sendung, geschenkeVerbergen: kern.einstellungen.geschenkeVerbergen))
         .task(id: sendung.id) {
             notiz = sendung.notiz.isEmpty ? kern.notiz(sendung.id) : sendung.notiz
             fotoLaden()
@@ -72,6 +83,13 @@ struct DetailAnsicht: View {
             }
         }
         .sheet(isPresented: $vorzeigen) { VorzeigenAnsicht(sendung: sendung, foto: foto) }
+        .alert(T("Sendungsnummer eintragen"), isPresented: $nummerEintragen) {
+            TextField(T("Sendungsnummer"), text: $neueNummer)
+            Button(T("Sichern")) { Task { await kern.sendungsnummerSetzen(sendung, neueNummer) } }
+            Button(T("Abbrechen"), role: .cancel) {}
+        } message: {
+            Text(T("Für Bestellungen aus Mails ohne Nummer: die Nummer von DHL, DPD … – Paket Tracker fragt sie ab jetzt ab."))
+        }
         .alert(T("Umbenennen"), isPresented: $umbenennen) {
             TextField(T("Name"), text: $neuerName)
             Button(T("Sichern")) { Task { await kern.umbenennen(sendung, neuerName) } }
@@ -151,6 +169,10 @@ struct DetailAnsicht: View {
         return nil
     }
 
+    @ViewBuilder private func besitzerLabel(_ name: String, _ gewaehlt: Bool) -> some View {
+        if gewaehlt { Label(name, systemImage: "checkmark") } else { Text(name) }
+    }
+
     private var knoepfe: some View {
         HStack(spacing: 10) {
             if let u = sendung.verfolgenURL {
@@ -173,6 +195,18 @@ struct DetailAnsicht: View {
                 }
                 if !sendung.fertig, let u = Dienst.paketsteuerung(sendung.dienst, sendung.nummer) {
                     Link(destination: u) { Label(T("Zustellung umleiten (Nachbar, Ablageort) …"), systemImage: "arrow.triangle.branch") }
+                }
+                if PaketTracker.nummer(sendung.id) != nil {
+                    if !kern.personen.isEmpty {
+                        Menu {
+                            Button { Task { await kern.besitzerSetzen(sendung, "all") } } label: { besitzerLabel(T("Für alle"), sendung.besitzer == "all") }
+                            ForEach(kern.personen) { p in Button { Task { await kern.besitzerSetzen(sendung, p.id) } } label: { besitzerLabel(p.name, sendung.besitzer == p.id) } }
+                        } label: { Label(T("Für wen?"), systemImage: "person.crop.circle") }
+                    }
+                    Button { Task { await kern.geschenkSetzen(sendung, !sendung.geschenk) } } label: {
+                        Label(sendung.geschenk ? T("Kein Geschenk") : T("Als Geschenk markieren"), systemImage: "gift")
+                    }
+                    Button { neueNummer = ""; nummerEintragen = true } label: { Label(T("Sendungsnummer eintragen …"), systemImage: "number") }
                 }
                 if sendung.manuell {
                     Button(role: .destructive) { Task { await kern.entfernen(sendung) } } label: { Label(T("Entfernen"), systemImage: "trash") }
@@ -432,6 +466,29 @@ struct AbholKarte: View {
 }
 
 /// Rückgabefrist eines zugestellten Pakets mit Erinnerung
+/// Hinweis im Stil der anderen Karten (Zoll, hängt fest) – optional mit Link
+struct HinweisKarte: View {
+    let symbol: String
+    let farbe: Color
+    let titel: String
+    let text: String
+    var link: (String, URL)?
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: symbol).font(.title2).foregroundStyle(farbe)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(titel).font(.headline)
+                Text(text).font(.caption).foregroundStyle(.secondary)
+            }
+            Spacer()
+            if let (name, url) = link { Link(name, destination: url).buttonStyle(.bordered) }
+        }
+        .padding()
+        .background(farbe.opacity(0.08), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+}
+
 struct RueckgabeKarte: View {
     let kern: Kern
     let sendung: Sendung

@@ -48,7 +48,15 @@ final class Kern {
     var verfolgung: Verfolgung { Verfolgung(schluessel: einstellungen.schluessel) }
     /// Alle Sendungen: aus Home Assistant und direkt verfolgt (gleiche Nummer nur einmal)
     var alle: [Sendung] { zusammenfuehren(ha: daten?.sendungen ?? [], direkt: direkt.sendungen) }
-    var gruppen: Gruppen { Gruppen(alle, tage: einstellungen.tageZugestellt) }
+    /// Personen aus Home Assistant (Paket Tracker) für „Für wen?“
+    var personen: [Person] { daten?.personen ?? [] }
+    /// Mit „Nur meine“: Pakete anderer Personen ausblenden (für alle bzw. ohne Besitzer bleiben sichtbar)
+    var sichtbar: [Sendung] {
+        let ich = einstellungen.meinePerson
+        guard einstellungen.nurMeine, !ich.isEmpty else { return alle }
+        return alle.filter { $0.besitzer.isEmpty || $0.besitzer == "all" || $0.besitzer == ich }
+    }
+    var gruppen: Gruppen { Gruppen(sichtbar, tage: einstellungen.tageZugestellt) }
     /// Angekündigte Briefe (nur mit Home Assistant)
     var briefe: [Brief] { daten?.briefe ?? [] }
     var briefGruppen: BriefGruppen { BriefGruppen(briefe) }
@@ -120,6 +128,7 @@ final class Kern {
         if einstellungen.mitteilungen && !ersterAbruf { await briefeMelden(neu: briefGruppen.heute.filter { !vorherBriefe.contains($0.id) }) }
         Umschlaege.aufraeumen(behalten: Set(briefe.map(\.id)))
         if einstellungen.rueckgabeErinnern && !vorschau { await rueckgabenErinnern() }
+        if einstellungen.mitteilungen && !vorschau { await hinweiseMelden() }
         widgetsSchreiben()
         nachLaden(self)
     }
@@ -273,6 +282,21 @@ final class Kern {
         }
     }
 
+    // MARK: Paket Tracker: Besitzer, Geschenk, Sendungsnummer einer Bestellung
+
+    func besitzerSetzen(_ s: Sendung, _ person: String) async {
+        let ha = ha
+        _ = await aktion(erfolg: T("Gespeichert.")) { try await ha.besitzerSetzen(s.id, person: person) }
+    }
+    func geschenkSetzen(_ s: Sendung, _ ja: Bool) async {
+        let ha = ha
+        _ = await aktion { try await ha.geschenkSetzen(s.id, ja) }
+    }
+    func sendungsnummerSetzen(_ s: Sendung, _ nummer: String) async {
+        let ha = ha, n = nummer.replacingOccurrences(of: " ", with: "").uppercased()
+        _ = await aktion(erfolg: T("Sendungsnummer eingetragen.")) { try await ha.sendungsnummerSetzen(s.id, nummer: n, dienst: Dienst.vonNummer(n)) }
+    }
+
     func erledigt(_ s: Sendung, _ ja: Bool) async {
         if s.quelle == "direkt" {
             var liste = direkt
@@ -368,6 +392,42 @@ final class Kern {
         d.set(Array(erledigt.suffix(300)), forKey: "rueckgabeErinnert")
     }
 
+    /// Morgen-Überblick (nächster Morgen 7 Uhr), Abholfrist (Vortag 18 Uhr), hängt fest und Zoll (je einmal) – lokale Mitteilungen
+    private func hinweiseMelden() async {
+        let zentrale = UNUserNotificationCenter.current(), e = einstellungen, d = UserDefaults.standard
+        let k = Calendar.current, jetzt = Date()
+        func senden(_ id: String, _ titel: String, _ text: String, sendung: String = "", um: Date? = nil) async {
+            let c = UNMutableNotificationContent()
+            c.title = titel; c.body = text; c.threadIdentifier = "pakete"; c.sound = .default
+            if !sendung.isEmpty { c.userInfo = ["sendung": sendung] }
+            let ausloeser = um.map { UNCalendarNotificationTrigger(dateMatching: k.dateComponents([.year, .month, .day, .hour, .minute], from: $0), repeats: false) }
+            try? await zentrale.add(UNNotificationRequest(identifier: id, content: c, trigger: ausloeser))
+        }
+        let offen = sichtbar.filter { !$0.fertig }
+        // Morgen-Überblick: für den nächsten 7-Uhr-Termin mit dem, was dann ansteht (wird bei jedem Laden erneuert)
+        zentrale.removePendingNotificationRequests(withIdentifiers: ["morgen"])
+        if e.morgenUeberblick, let sieben = k.nextDate(after: jetzt, matching: DateComponents(hour: 7, minute: 0), matchingPolicy: .nextTime),
+           let text = Hinweise.morgen(offen, jetzt: sieben, geschenkeVerbergen: e.geschenkeVerbergen) {
+            await senden("morgen", T("Heute kommt Post"), text, um: sieben)
+        }
+        var gemeldet = Set(d.stringArray(forKey: "hinweiseGemeldet") ?? [])
+        let erstesMal = d.object(forKey: "hinweiseGemeldet") == nil
+        for s in offen {
+            let titel = Hinweise.titel(s, geschenkeVerbergen: e.geschenkeVerbergen)
+            if e.abholErinnern, let um = Hinweise.abholErinnerung(s, jetzt: jetzt) {
+                let ort = s.abholort.isEmpty ? s.abholadresse : s.abholort
+                await senden("abhol-\(s.id)", T("Morgen letzter Tag zum Abholen"), ort.isEmpty ? titel : "\(titel) – \(ort)", sendung: s.id, um: um)
+            }
+            if e.stocktHinweis, let tage = Hinweise.stocktSeit(s, jetzt: jetzt), gemeldet.insert("stockt-\(s.id)").inserted, !erstesMal {
+                await senden("stockt-\(s.id)", T("Paket hängt fest"), T("%1: seit %2 Tagen keine neue Meldung.", titel, "\(tage)"), sendung: s.id)
+            }
+            if !s.zoll.isEmpty, s.kommtHeute(jetzt: jetzt), gemeldet.insert("zoll-\(s.id)").inserted {
+                await senden("zoll-\(s.id)", T("Zoll fällig: %1", s.zoll), s.zollBar ? T("%1 – bitte bar bereithalten.", titel) : titel, sendung: s.id)
+            }
+        }
+        d.set(Array(gemeldet.suffix(300)), forKey: "hinweiseGemeldet")
+    }
+
     /// Erinnerung in der Erinnerungen-App (z. B. „Brief vom Finanzamt beantworten“)
     func erinnern(titel: String, notiz: String, in tage: Int) async {
         let ek = EKEventStore()
@@ -432,6 +492,15 @@ final class Einstellungen {
     var autoUpdate: Bool { didSet { d.set(autoUpdate, forKey: "autoUpdate") } }
     /// Eigene Postleitzahl: DHL zeigt damit mehr (Absender, Empfänger, Orte im Verlauf)
     var plz: String { didSet { if !vorschau { d.set(plz, forKey: "plz") } } }
+    /// Geschenke in Liste, Widgets und Mitteilungen nur als „🎁 Geschenk“ zeigen
+    var geschenkeVerbergen: Bool { didSet { d.set(geschenkeVerbergen, forKey: "geschenkeVerbergen") } }
+    /// Ich (person.… aus Home Assistant) und ob nur meine Pakete (plus die für alle) gezeigt werden
+    var meinePerson: String { didSet { d.set(meinePerson, forKey: "meinePerson") } }
+    var nurMeine: Bool { didSet { d.set(nurMeine, forKey: "nurMeine") } }
+    /// Mitteilungen: Überblick um 7 Uhr, Abholfrist läuft ab, Paket hängt fest
+    var morgenUeberblick: Bool { didSet { d.set(morgenUeberblick, forKey: "morgenUeberblick") } }
+    var abholErinnern: Bool { didSet { d.set(abholErinnern, forKey: "abholErinnern") } }
+    var stocktHinweis: Bool { didSet { d.set(stocktHinweis, forKey: "stocktHinweis") } }
     var token: String {
         didSet {
             guard !vorschau else { return }
@@ -448,7 +517,8 @@ final class Einstellungen {
 
     init(vorschau: Bool) {
         self.vorschau = vorschau
-        d.register(defaults: ["mitteilungen": true, "tageZugestellt": 14, "auchInHA": true, "direktModus": false, "liveAktivitaet": true, "rueckgabeErinnern": true, "autoUpdate": true])
+        d.register(defaults: ["mitteilungen": true, "tageZugestellt": 14, "auchInHA": true, "direktModus": false, "liveAktivitaet": true, "rueckgabeErinnern": true, "autoUpdate": true,
+                                "geschenkeVerbergen": true, "nurMeine": false, "morgenUeberblick": true, "abholErinnern": true, "stocktHinweis": true])
         adresse = vorschau ? "" : d.string(forKey: "adresse") ?? ""
         konto = vorschau ? "" : d.string(forKey: "konto") ?? ""
         mitteilungen = d.bool(forKey: "mitteilungen")
@@ -460,6 +530,12 @@ final class Einstellungen {
         rueckgabeErinnern = d.bool(forKey: "rueckgabeErinnern")
         autoUpdate = d.bool(forKey: "autoUpdate")
         plz = vorschau ? "" : d.string(forKey: "plz") ?? ""
+        geschenkeVerbergen = d.bool(forKey: "geschenkeVerbergen")
+        meinePerson = d.string(forKey: "meinePerson") ?? ""
+        nurMeine = d.bool(forKey: "nurMeine")
+        morgenUeberblick = d.bool(forKey: "morgenUeberblick")
+        abholErinnern = d.bool(forKey: "abholErinnern")
+        stocktHinweis = d.bool(forKey: "stocktHinweis")
         // bis 1.0 lag der Token auf dem iPhone in den Einstellungen
         let alt = d.string(forKey: "token") ?? ""
         token = vorschau ? "" : Schluesselbund.lesen(konto: "token") ?? alt

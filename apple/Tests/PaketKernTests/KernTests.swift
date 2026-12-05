@@ -189,3 +189,64 @@ final class PaketVorlageTests: XCTestCase {
         XCTAssertTrue(HomeAssistant.paketVorlage.contains("sensor.paket_") && HomeAssistant.paketVorlage.contains("to_json"))
     }
 }
+
+final class HinweiseTests: XCTestCase {
+    let k: Calendar = { var c = Calendar(identifier: .gregorian); c.timeZone = TimeZone(identifier: "Europe/Berlin")!; return c }()
+    func tag(_ t: Int, _ h: Int = 12) -> Date { k.date(from: DateComponents(year: 2026, month: 12, day: t, hour: h))! }
+
+    func testStocktUndNachforschung() {
+        var s = Sendung(id: "a", nummer: "00340434", dienst: "dhl", stand: "unterwegs")
+        XCTAssertNil(Hinweise.stocktSeit(s, jetzt: tag(10))) // ohne Verlauf kein Urteil
+        s.ereignisse = [Ereignis(zeit: tag(5), text: "Im Paketzentrum")]
+        XCTAssertEqual(Hinweise.stocktSeit(s, jetzt: tag(10)), 5)
+        XCTAssertNil(Hinweise.stocktSeit(s, jetzt: tag(7)))
+        s.stand = "zugestellt"
+        XCTAssertNil(Hinweise.stocktSeit(s, jetzt: tag(10)))
+        XCTAssertNotNil(Hinweise.nachforschung("dhl"))
+        XCTAssertNil(Hinweise.nachforschung("unbekannt"))
+    }
+
+    func testAbholfrist() {
+        var s = Sendung(id: "b", stand: "abholbereit")
+        s.abholfrist = "2026-12-12"
+        XCTAssertTrue(Hinweise.abholfristBald(s, jetzt: tag(11), kalender: k))
+        XCTAssertFalse(Hinweise.abholfristBald(s, jetzt: tag(9), kalender: k))
+        XCTAssertEqual(Hinweise.abholErinnerung(s, jetzt: tag(9), kalender: k), tag(11, 18))
+        XCTAssertNil(Hinweise.abholErinnerung(s, jetzt: tag(11, 19), kalender: k))
+    }
+
+    func testMorgenUndGeschenkUndZoll() {
+        var a = Sendung(id: "1", dienst: "dhl", stand: "heute"); a.zeitfenster = "10:00–13:00"; a.zoll = Hinweise.zoll(12.4, "EUR")
+        let b = Sendung(id: "2", dienst: "hermes", stand: "heute")
+        var c = Sendung(id: "3", stand: "abholbereit"); c.abholort = "Packstation 123"
+        let text = Hinweise.morgen([a, b, c], jetzt: tag(10), kalender: k) ?? ""
+        XCTAssertTrue(text.hasPrefix("2 Pakete heute: DHL 10:00–13:00 Uhr Zoll 12,40"), text)
+        XCTAssertTrue(text.hasSuffix("1 liegt zur Abholung"), text)
+        XCTAssertNil(Hinweise.morgen([Sendung(id: "x", stand: "unterwegs")], jetzt: tag(10), kalender: k))
+        var g = Sendung(id: "g", absender: "Thalia"); g.geschenk = true
+        XCTAssertEqual(g.titel, "🎁 Geschenk")
+        XCTAssertEqual(Hinweise.titel(g, geschenkeVerbergen: false), "Thalia")
+        XCTAssertEqual(Hinweise.zoll(nil, nil), "")
+    }
+
+    func testAusgehendEigeneGruppe() {
+        var r = Sendung(id: "r", stand: "unterwegs"); r.ausgehend = true
+        let g = Gruppen([r, Sendung(id: "u", stand: "unterwegs")])
+        XCTAssertEqual(g.ausgehend.map(\.id), ["r"])
+        XCTAssertEqual(g.unterwegs.map(\.id), ["u"])
+        XCTAssertEqual(g.aktiv.count, 2)
+    }
+
+    func testPaketTrackerFelder() {
+        let z: [[String: Any]] = [["entity_id": "sensor.paket_1", "state": "in_transit", "attributes": [
+            "number": "1", "carrier": "dhl", "customs_amount": 3.5, "customs_currency": "EUR", "customs_cash": true, "gift": true, "outgoing": false, "owner": "person.anna"]]]
+        let s = PaketTracker.sendungen(z, moeglich: ["1"]).first
+        XCTAssertEqual(s?.zoll.hasPrefix("3,50"), true)
+        XCTAssertEqual(s?.zollBar, true)
+        XCTAssertEqual(s?.geschenk, true)
+        XCTAssertEqual(s?.besitzer, "person.anna")
+        XCTAssertEqual(s?.vielleichtHeute, true)
+        XCTAssertEqual(PaketTracker.nummern([["number": "7"], "8"]), ["7", "8"])
+        XCTAssertEqual(PaketTracker.personen([["id": "person.anna", "name": "Anna"], ["id": "sensor.x"]]).map(\.name), ["Anna"])
+    }
+}

@@ -30,8 +30,8 @@ ColumnLayout {
             Layout.fillWidth: true
             spacing: Kirigami.Units.smallSpacing
             Kirigami.Chip {
-                visible: !!detail.sendung.ruecksendung
-                text: S.t("Rücksendung")
+                visible: !!detail.sendung.ruecksendung || !!detail.sendung.ausgehend
+                text: detail.sendung.ruecksendung ? S.t("Rücksendung") : S.t("Ausgehend")
                 checkable: false
                 closable: false
             }
@@ -82,6 +82,33 @@ ColumnLayout {
                 }
             }
         }
+    }
+
+    // Zoll (aus Paket Tracker)
+    Kirigami.InlineMessage {
+        Layout.fillWidth: true
+        visible: !!detail.sendung.zoll && !Logik.fertig(detail.sendung)
+        type: Kirigami.MessageType.Warning
+        icon.name: "wallet-open"
+        text: S.t("Zoll %1", detail.sendung.zoll || "") + " – " + (detail.sendung.zollBar ? S.t("Bitte bar bereithalten – der Bote kassiert an der Tür.") : S.t("Wird bei der Zustellung fällig."))
+    }
+
+    // Hängt fest: seit 3 Tagen keine neue Meldung → Nachforschung beim Paketdienst
+    Kirigami.InlineMessage {
+        Layout.fillWidth: true
+        readonly property int tage: Logik.stocktSeit(detail.sendung, detail.jetzt)
+        visible: tage > 0
+        type: Kirigami.MessageType.Error
+        icon.name: "chronometer"
+        text: S.t("Seit %1 Tagen keine neue Meldung", tage) + ". " + S.t("Das Paket hängt vermutlich fest. Beim Paketdienst lässt sich nachforschen.")
+        actions: [
+            Kirigami.Action {
+                text: S.t("Nachforschen")
+                icon.name: "internet-web-browser"
+                visible: Logik.nachforschung(detail.sendung.dienst) !== ""
+                onTriggered: Qt.openUrlExternally(Logik.nachforschung(detail.sendung.dienst))
+            }
+        ]
     }
 
     // Abholen: Code groß, Abholstelle, Frist, Route

@@ -124,6 +124,11 @@ struct SendungsListe: View {
                     ForEach(ohneTermin) { zeile($0) }
                 }
             }
+            if !g.ausgehend.isEmpty {
+                Section(T("Ausgehend und Rücksendungen")) {
+                    ForEach(g.ausgehend) { zeile($0) }
+                }
+            }
             if !g.zugestellt.isEmpty || !b.angekommen.isEmpty {
                 Section(isExpanded: $zugestelltOffen) {
                     ForEach(b.angekommen.prefix(10)) { briefZeile($0) }
@@ -171,6 +176,9 @@ struct SendungsListe: View {
                         Button { Task { await kern.jetztNachsehen() } } label: { Label(T("Postfach jetzt lesen"), systemImage: "envelope.arrow.triangle.branch") }
                     }
                     Button { Task { await kern.laden() } } label: { Label(T("Neu laden"), systemImage: "arrow.clockwise") }
+                    if !kern.personen.isEmpty && !kern.einstellungen.meinePerson.isEmpty {
+                        Toggle(isOn: $e.nurMeine) { Label(T("Nur meine Pakete"), systemImage: "person.crop.circle") }
+                    }
                     Divider()
                     Button { kern.statistikOffen = true } label: { Label(T("Statistik"), systemImage: "chart.bar.xaxis") }
                     #if os(macOS)
@@ -328,7 +336,8 @@ struct SendungsZeile: View {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 5) {
                     if sendung.ruecksendung { Etikett(text: T("Rücksendung"), farbe: .purple) }
-                    Text(sendung.titel)
+                    else if sendung.ausgehend { Etikett(text: T("Ausgehend"), farbe: .purple) }
+                    Text(Hinweise.titel(sendung, geschenkeVerbergen: Kern.shared.einstellungen.geschenkeVerbergen))
                         .font(.body.weight(.semibold))
                         .lineLimit(1)
                 }
@@ -343,6 +352,15 @@ struct SendungsZeile: View {
                 }
                 if let bis = sendung.rueckgabeBis, bis >= Calendar.current.startOfDay(for: Date()) {
                     Text(T("Rückgabe bis %1", Texte.kurzTag(bis))).font(.caption).foregroundStyle(.purple)
+                }
+                // Hinweise aus Paket Tracker und eigene: Zoll, vielleicht heute, hängt fest, Abholfrist
+                if (!sendung.zoll.isEmpty && !sendung.fertig) || sendung.vielleichtHeute || Hinweise.stocktSeit(sendung) != nil || Hinweise.abholfristBald(sendung) {
+                HStack(spacing: 6) {
+                    if !sendung.zoll.isEmpty && !sendung.fertig { Etikett(text: T("Zoll %1", sendung.zoll), farbe: .orange) }
+                    if sendung.vielleichtHeute && sendung.stand == "unterwegs" { Etikett(text: T("vielleicht heute"), farbe: .blue) }
+                    if let tage = Hinweise.stocktSeit(sendung) { Etikett(text: T("%1 Tage ohne Meldung", "\(tage)"), farbe: .red) }
+                    if Hinweise.abholfristBald(sendung) { Etikett(text: T("Abholfrist endet"), farbe: .red) }
+                }
                 }
             }
             Spacer(minLength: 0)

@@ -56,11 +56,19 @@ public struct Sendung: Codable, Hashable, Sendable, Identifiable {
     public var notiz: String = ""
     public var notizVon: String = ""
     public var notizZeit: Date?
+    /// Aus „Paket Tracker“: Zoll (fertig formatiert, „12,40 €“), bar bereithalten, Geschenk, ausgehend (ich verschicke),
+    /// Besitzer (person.… / all / ""), kommt vielleicht heute
+    public var zoll: String = ""
+    public var zollBar: Bool = false
+    public var geschenk: Bool = false
+    public var ausgehend: Bool = false
+    public var besitzer: String = ""
+    public var vielleichtHeute: Bool = false
 
     enum CodingKeys: String, CodingKey {
         case id, datum, absender, name, nummer, dienst, dienstName, stand, erwartet, zeitfenster, kundenkonto, verfolgen, manuell, statusText,
              problem, erledigt, kontoId, kontoName, ereignisse, quelle, anbieter, ruecksendung, abholcode, abholort, abholadresse, abholfrist,
-             ruecksendefrist, notiz, notizVon, notizZeit
+             ruecksendefrist, notiz, notizVon, notizZeit, zoll, zollBar, geschenk, ausgehend, besitzer, vielleichtHeute
     }
 
     // gespeicherte Sendungen älterer Versionen kennen nicht alle Felder – fehlende bleiben leer
@@ -82,6 +90,7 @@ public struct Sendung: Codable, Hashable, Sendable, Identifiable {
         ruecksendefrist = t(.ruecksendefrist)
         notiz = t(.notiz); notizVon = t(.notizVon)
         notizZeit = (try? c.decodeIfPresent(Date.self, forKey: .notizZeit)) ?? nil
+        zoll = t(.zoll); zollBar = j(.zollBar); geschenk = j(.geschenk); ausgehend = j(.ausgehend); besitzer = t(.besitzer); vielleichtHeute = j(.vielleichtHeute)
     }
 
     /// Bis wann zurückschicken (von Home Assistant, sonst aus Shop und Zustelltag) – nil, wenn unbekannt
@@ -123,8 +132,11 @@ public struct Sendung: Codable, Hashable, Sendable, Identifiable {
         return self != vorher
     }
 
-    /// Was angezeigt wird: eigener Name, sonst Absender, sonst die Nummer
-    public var titel: String {
+    /// Was angezeigt wird – Geschenke überall (Widgets, Uhr, Mitteilungen, Siri) nur als „🎁 Geschenk“; echterTitel nur, wenn erlaubt
+    public var titel: String { geschenk ? T("🎁 Geschenk") : echterTitel }
+
+    /// Eigener Name, sonst Absender, sonst die Nummer
+    public var echterTitel: String {
         if !name.isEmpty { return name }
         if !absender.isEmpty { return absender }
         return nummer.isEmpty ? T("Paket") : nummer
@@ -135,7 +147,7 @@ public struct Sendung: Codable, Hashable, Sendable, Identifiable {
 
     /// Kommt heute: Stand „heute“/„abholbereit“ oder heute erwartet
     public func kommtHeute(jetzt: Date = Date(), kalender: Calendar = .current) -> Bool {
-        !fertig && (stand == "heute" || stand == "abholbereit" || (!erwartet.isEmpty && erwartet == Texte.isoTag(jetzt, kalender: kalender)))
+        !fertig && !ausgehend && (stand == "heute" || stand == "abholbereit" || vielleichtHeute || (!erwartet.isEmpty && erwartet == Texte.isoTag(jetzt, kalender: kalender)))
     }
 
     /// Fortschritt 1…4: angekündigt/unterwegs · in Zustellung bzw. abholbereit · zugestellt
@@ -182,6 +194,8 @@ public struct Uebersicht: Codable, Hashable, Sendable {
     /// Angekündigte Briefe (Deutsche Post, aus Home Assistant)
     public var briefe: [Brief] = []
     public var konten: [Konto]
+    /// Personen aus Home Assistant (für „Für wen?“) – nur mit Paket Tracker
+    public var personen: [Person] = []
     /// Wann die Integration zuletzt ins Postfach geschaut hat
     public var stand: Date?
     public var fehler: String
@@ -195,7 +209,7 @@ public struct Uebersicht: Codable, Hashable, Sendable {
         self.geholt = geholt
     }
 
-    enum CodingKeys: String, CodingKey { case sendungen, briefe, konten, stand, fehler, version, geholt }
+    enum CodingKeys: String, CodingKey { case sendungen, briefe, konten, stand, fehler, version, geholt, personen }
 
     // gespeicherte Stände älterer Versionen haben keine Briefe
     public init(from decoder: Decoder) throws {
@@ -207,6 +221,7 @@ public struct Uebersicht: Codable, Hashable, Sendable {
         fehler = try c.decode(String.self, forKey: .fehler)
         version = try c.decode(Int.self, forKey: .version)
         geholt = try c.decode(Date.self, forKey: .geholt)
+        personen = (try? c.decodeIfPresent([Person].self, forKey: .personen)) ?? nil ?? []
     }
 
     private static func zeit(_ j: JSON?) -> Date? {
@@ -291,7 +306,9 @@ public struct Gruppen: Equatable, Sendable {
     public var heute: [Sendung] = []
     public var unterwegs: [Sendung] = []
     public var zugestellt: [Sendung] = []
-    public var aktiv: [Sendung] { heute + unterwegs }
+    /// Was ich verschicke (Retouren, ausgehende Pakete), solange es unterwegs ist
+    public var ausgehend: [Sendung] = []
+    public var aktiv: [Sendung] { heute + unterwegs + ausgehend }
 
     public init() {}
 
@@ -300,6 +317,7 @@ public struct Gruppen: Equatable, Sendable {
         let grenze = jetzt.addingTimeInterval(-Double(tage) * 86400)
         for s in sendungen {
             if s.fertig { if s.datum >= grenze { zugestellt.append(s) } }
+            else if s.ausgehend || s.ruecksendung { ausgehend.append(s) }
             else if s.kommtHeute(jetzt: jetzt, kalender: kalender) { heute.append(s) }
             else { unterwegs.append(s) }
         }
@@ -310,6 +328,14 @@ public struct Gruppen: Equatable, Sendable {
         // Heute: abholbereit zuletzt (liegt ja schon da), sonst nach Termin
         heute.sort { a, b in (a.stand == "abholbereit") != (b.stand == "abholbereit") ? b.stand == "abholbereit" : nachTermin(a, b) }
         unterwegs.sort(by: nachTermin)
+        ausgehend.sort { $0.datum > $1.datum }
         zugestellt.sort { $0.datum > $1.datum }
     }
+}
+
+/// Eine Person aus Home Assistant (person.anna, „Anna“)
+public struct Person: Codable, Hashable, Sendable, Identifiable {
+    public var id: String
+    public var name: String
+    public init(id: String, name: String) { self.id = id; self.name = name }
 }

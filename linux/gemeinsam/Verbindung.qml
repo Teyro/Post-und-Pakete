@@ -79,6 +79,34 @@ QtObject {
             if (m) neuerStand(m.titel, m.text, s.id);
         });
         bekannt = neu;
+        hinweisePruefen(erstes);
+    }
+
+    /// Hinweise (je einmal): hängt fest, Zoll heute, Abholfrist morgen ab 18 Uhr, Morgen-Überblick zwischen 7 und 11 Uhr
+    property var gemeldeteHinweise: ({})
+    function hinweisePruefen(erstes) {
+        var jetzt = Date.now(), h = new Date(jetzt), heute = h.toDateString();
+        var g = Object.assign({}, gemeldeteHinweise);
+        function einmal(schluessel, titel, text, id) {
+            if (g[schluessel]) return;
+            g[schluessel] = true;
+            if (!erstes) neuerStand(titel, text, id || "");
+        }
+        sendungen.forEach(function (s) {
+            if (Logik.fertig(s)) return;
+            var st = Logik.stocktSeit(s, jetzt);
+            if (st) einmal("stockt-" + s.id, S.t("Paket hängt fest"), S.t("%1: seit %2 Tagen keine neue Meldung.", Logik.titel(s), st), s.id);
+            if (s.zoll && Logik.kommtHeute(s, jetzt))
+                einmal("zoll-" + s.id, S.t("Zoll fällig: %1", s.zoll), s.zollBar ? S.t("%1 – bitte bar bereithalten.", Logik.titel(s)) : Logik.titel(s), s.id);
+            if (Logik.abholfristBald(s, jetzt) && h.getHours() >= 18)
+                einmal("abhol-" + s.id + "-" + heute, S.t("Morgen letzter Tag zum Abholen"), Logik.titel(s) + (s.abholort ? " – " + s.abholort : ""), s.id);
+        });
+        // Morgen-Überblick: einmal je Tag, auch beim ersten Laden des Tages (nicht beim ersten Start überhaupt)
+        if (h.getHours() >= 7 && h.getHours() < 11) {
+            var m = Logik.morgenText(sendungen, jetzt);
+            if (m) einmal("morgen-" + heute, S.t("Heute kommt Post"), m);
+        }
+        gemeldeteHinweise = g;
     }
 
     function direktSetzen(liste) {
@@ -160,11 +188,13 @@ QtObject {
 
     // „Paket Tracker“ (parcel_tracker) in Home Assistant: dann kommen die Pakete von dort, Briefankündigung liefert nur Briefe
     property bool paketTracker: false
+    /// Personen aus Home Assistant („Für wen?“) – [{id: "person.anna", name: "Anna"}]
+    property var personen: []
     property var ptSendungen: []
 
     // Nur die Paket-Sensoren rendern lassen (ein paar KB statt der ganzen /api/states mit allen Geräten);
     // braucht einen Admin-Token – sonst einmal merken und den alten Weg nehmen
-    readonly property string paketVorlage: "{%- set ns = namespace(l=[]) -%}{%- for s in states.sensor -%}{%- if s.entity_id.startswith(\x27sensor.paket_\x27) and s.attributes.number is defined -%}{%- set ns.l = ns.l + [{\x27entity_id\x27: s.entity_id, \x27state\x27: s.state, \x27last_changed\x27: s.last_changed.isoformat(), \x27attributes\x27: s.attributes}] -%}{%- endif -%}{%- endfor -%}{{ {\x27da\x27: states.sensor.pakete_heute is not none, \x27pakete\x27: ns.l} | to_json }}"
+    readonly property string paketVorlage: "{%- set ns = namespace(l=[]) -%}{%- for s in states.sensor -%}{%- if s.entity_id.startswith(\x27sensor.paket_\x27) and s.attributes.number is defined -%}{%- set ns.l = ns.l + [{\x27entity_id\x27: s.entity_id, \x27state\x27: s.state, \x27last_changed\x27: s.last_changed.isoformat(), \x27attributes\x27: s.attributes}] -%}{%- endif -%}{%- endfor -%}{%- set p = namespace(l=[]) -%}{%- for x in states.person -%}{%- set p.l = p.l + [{\x27id\x27: x.entity_id, \x27name\x27: x.name}] -%}{%- endfor -%}{{ {\x27da\x27: states.sensor.pakete_heute is not none, \x27pakete\x27: ns.l, \x27personen\x27: p.l, \x27moeglich\x27: state_attr(\x27sensor.pakete_heute\x27, \x27possible\x27) or []} | to_json }}"
     property bool ohneVorlage: false
 
     function laden() {
@@ -175,7 +205,8 @@ QtObject {
             anfrage("POST", "/api/template", { template: paketVorlage }, function (j, text, status) {
                 if (j && typeof j.da === "boolean") {
                     paketTracker = j.da;
-                    ptSendungen = j.da ? Logik.paketTrackerAus(j.pakete) : [];
+                    ptSendungen = j.da ? Logik.paketTrackerAus(j.pakete, j.moeglich) : [];
+                    personen = (j.personen || []).filter(function (x) { return x && x.id; });
                     ladenBriefe();
                     return;
                 }
@@ -193,7 +224,10 @@ QtObject {
         anfrage("GET", "/api/states", null, function (alle) {
             var da = !!alle && alle.some(function (z) { return z.entity_id === "sensor.pakete_heute"; });
             paketTracker = da;
-            ptSendungen = da ? Logik.paketTrackerAus(alle) : [];
+            var heute = da ? alle.find(function (z) { return z.entity_id === "sensor.pakete_heute"; }) : null;
+            ptSendungen = da ? Logik.paketTrackerAus(alle, heute && heute.attributes ? heute.attributes.possible : []) : [];
+            personen = da ? alle.filter(function (z) { return /^person\./.test(z.entity_id); })
+                                .map(function (z) { return { id: z.entity_id, name: (z.attributes || {}).friendly_name || z.entity_id.slice(7) }; }) : [];
             ladenBriefe();
         });
     }
@@ -295,6 +329,20 @@ QtObject {
         if (ptn) { anfrage("POST", "/api/services/parcel_tracker/remove_parcel", { number: ptn }, function (j, text) { if (text) meldung(text); laden(); }); return; }
         if (s && s.quelle !== "direkt")
             anfrage("POST", "/api/briefankuendigung/sendung/entfernen", { id: id }, function (j, text) { if (text) meldung(text); laden(); });
+    }
+
+    /// Paket Tracker: Besitzer (person.… oder all), Geschenk, Sendungsnummer einer Bestellung
+    function ptDienst(dienst, id, daten) {
+        var ptn = Logik.paketTrackerNummer(id);
+        if (!ptn) return;
+        anfrage("POST", "/api/services/parcel_tracker/" + dienst, Object.assign({ number: ptn }, daten), function (j, text) { if (text) meldung(text); laden(); });
+    }
+    function besitzerSetzen(id, person) { ptDienst("set_owner", id, { person: person }); }
+    function geschenkSetzen(id, ja) { ptDienst("set_gift", id, { gift: ja }); }
+    function sendungsnummerSetzen(id, nummer) {
+        var n = String(nummer || "").replace(/\s+/g, "").toUpperCase();
+        var d = Logik.dienstVonNummer(n);
+        ptDienst("set_tracking_number", id, { tracking_number: n, carrier: ["dhl", "dpd", "gls", "hermes", "ups"].indexOf(d) >= 0 ? d : "auto" });
     }
 
     function erledigt(id, ja) {

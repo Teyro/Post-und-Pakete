@@ -126,3 +126,21 @@ console.log('logik.js: alle Prüfungen bestanden');
   assert.ok(s.find((x) => x.dienst === "amazon").stand === "abholbereit", "Paket Tracker: abholbereit");
   assert.ok(L.paketTrackerNummer("pt:00340434") === "00340434" && L.paketTrackerNummer("x") === "", "Paket Tracker: Nummer");
 }
+{ // 2.6: Zoll, Geschenk, ausgehend, vielleicht heute, hängt fest, Abholfrist, Morgen-Überblick
+  const z = [{ entity_id: 'sensor.paket_9', state: 'in_transit', attributes: { number: '9', carrier: 'dhl', customs_amount: 12.4, customs_currency: 'EUR', customs_cash: true, gift: true, owner: 'person.anna' } },
+             { entity_id: 'sensor.paket_8', state: 'in_transit', attributes: { number: '8', carrier: 'dpd', outgoing: true } }];
+  const s = L.paketTrackerAus(z, [{ number: '9' }]);
+  const g9 = s.find((x) => x.nummer === '9'), a8 = s.find((x) => x.nummer === '8');
+  assert.ok(g9.zoll === '12,40 €' && g9.zollBar && g9.besitzer === 'person.anna' && g9.vielleichtHeute, '2.6: Felder aus Paket Tracker');
+  assert.ok(L.titel(g9) === '🎁 Geschenk', '2.6: Geschenk verborgen');
+  const gr = L.gruppen(s, jetzt, 14);
+  assert.ok(gr.ausgehend.length === 1 && gr.ausgehend[0] === a8 && gr.heute.includes(g9), '2.6: ausgehend eigene Gruppe, vielleicht heute bei heute');
+  const alt = { stand: 'unterwegs', ereignisse: [{ zeit: jetzt - 5 * 86400000, text: 'x' }] };
+  assert.ok(L.stocktSeit(alt, jetzt) === 5 && L.stocktSeit({ stand: 'unterwegs', ereignisse: [] }, jetzt) === 0, '2.6: hängt fest');
+  assert.ok(L.nachforschung('dhl').startsWith('https://') && L.nachforschung('x') === '', '2.6: Nachforschung');
+  const morgen = new Date(jetzt + 86400000), iso = morgen.getFullYear() + '-' + String(morgen.getMonth() + 1).padStart(2, '0') + '-' + String(morgen.getDate()).padStart(2, '0');
+  assert.ok(L.abholfristBald({ stand: 'abholbereit', abholfrist: iso }, jetzt) && !L.abholfristBald({ stand: 'abholbereit', abholfrist: '2030-01-01' }, jetzt), '2.6: Abholfrist');
+  const m = L.morgenText([{ stand: 'heute', dienstName: 'DHL', zeitfenster: '10:00–13:00', zoll: '12,40 €', ereignisse: [] }, { stand: 'abholbereit', ereignisse: [] }], jetzt);
+  assert.ok(m === '1 Paket heute: DHL 10:00–13:00 Uhr Zoll 12,40 € · 1 liegt zur Abholung', '2.6: Morgen-Überblick: ' + m);
+  assert.ok(L.morgenText([], jetzt) === '', '2.6: ohne Pakete kein Überblick');
+}

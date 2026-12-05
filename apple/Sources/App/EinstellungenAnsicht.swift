@@ -64,10 +64,30 @@ struct EinstellungenAnsicht: View {
                 Toggle(T("Live-Aktivität für Pakete, die heute kommen"), isOn: $e.liveAktivitaet)
                 #endif
                 Toggle(T("Nach der Zustellung an die Rücksendefrist erinnern"), isOn: $e.rueckgabeErinnern)
+                if e.mitteilungen {
+                    Toggle(T("Morgens um 7 Uhr: was heute kommt"), isOn: $e.morgenUeberblick)
+                    Toggle(T("Am Vortag an das Ende der Abholfrist erinnern"), isOn: $e.abholErinnern)
+                    Toggle(T("Melden, wenn ein Paket seit 3 Tagen festhängt"), isOn: $e.stocktHinweis)
+                }
+                Toggle(T("Geschenke nur als „🎁 Geschenk“ zeigen"), isOn: $e.geschenkeVerbergen)
             } header: {
                 Text(T("Anzeige"))
             } footer: {
                 Text(T("Die App meldet sich, wenn sie neu lädt. Zuverlässiger im Hintergrund: in der Integration „Mitteilungen an“ die Home-Assistant-App wählen."))
+            }
+
+            if !kern.personen.isEmpty {
+                Section {
+                    Picker(T("Ich bin"), selection: $e.meinePerson) {
+                        Text(T("Niemand gewählt")).tag("")
+                        ForEach(kern.personen) { Text($0.name).tag($0.id) }
+                    }
+                    Toggle(T("Nur meine Pakete zeigen"), isOn: $e.nurMeine).disabled(e.meinePerson.isEmpty)
+                } header: {
+                    Text(T("Für wen?"))
+                } footer: {
+                    Text(T("Aus den Personen in Home Assistant (Paket Tracker). Pakete „für alle“ und ohne Besitzer bleiben immer sichtbar."))
+                }
             }
 
             Section {
@@ -208,7 +228,7 @@ struct WidgetDiagnose: View {
         } header: {
             Text(T("Widget-Diagnose"))
         } footer: {
-            Text(T("„Widget verbinden“ gibt dem Widget „Post & Pakete“ den Zugang (kurz erscheint eine Live-Aktivität). Die Widgets schicken bei jedem Aktualisieren einen kurzen Bericht an Home Assistant (ohne Token und Inhalte)."))
+            Text(T("„Widget verbinden“ gibt dem Widget „Post & Pakete“ den Zugang (kurz erscheint eine Live-Aktivität). Klappt das Laden nicht, schicken die Widgets einen kurzen Bericht an Home Assistant (ohne Token und Inhalte)."))
         }
     }
 

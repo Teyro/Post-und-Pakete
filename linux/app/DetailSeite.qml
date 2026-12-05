@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 import QtQuick
+import QtQml
 import QtQuick.Layouts
 import QtQuick.Controls as QQC2
 import org.kde.kirigami as Kirigami
@@ -53,6 +54,27 @@ Kirigami.ScrollablePage {
             onTriggered: { kopie.text = seite.sendung.nummer; kopie.selectAll(); kopie.copy(); applicationWindow().showPassiveNotification(S.t("Nummer kopiert")); }
         },
         Kirigami.Action {
+            id: fuerWen
+            text: S.t("Für wen?")
+            icon.name: "user-identity"
+            displayHint: Kirigami.DisplayHint.AlwaysHide
+            visible: !!seite.sendung && Logik.paketTrackerNummer(seite.sendung.id) !== "" && seite.ha.personen.length > 0
+        },
+        Kirigami.Action {
+            text: seite.sendung && seite.sendung.geschenk ? S.t("Kein Geschenk") : S.t("Als Geschenk markieren")
+            icon.name: "package-x-generic"
+            displayHint: Kirigami.DisplayHint.AlwaysHide
+            visible: !!seite.sendung && Logik.paketTrackerNummer(seite.sendung.id) !== ""
+            onTriggered: seite.ha.geschenkSetzen(seite.sendung.id, !seite.sendung.geschenk)
+        },
+        Kirigami.Action {
+            text: S.t("Sendungsnummer eintragen …")
+            icon.name: "document-edit"
+            displayHint: Kirigami.DisplayHint.AlwaysHide
+            visible: !!seite.sendung && Logik.paketTrackerNummer(seite.sendung.id) !== ""
+            onTriggered: { neueNummer.text = ""; nummerDialog.open(); }
+        },
+        Kirigami.Action {
             text: S.t("Entfernen")
             icon.name: "edit-delete"
             displayHint: Kirigami.DisplayHint.AlwaysHide
@@ -69,6 +91,28 @@ Kirigami.ScrollablePage {
         jetzt: seite.jetzt
         mitKonto: seite.ha.mehrereKonten
         anbieterFehler: seite.ha.anbieterFehler
+    }
+
+    // Personen als Unterpunkte von „Für wen?“
+    Instantiator {
+        model: [{ id: "all", name: S.t("Für alle") }].concat(seite.ha.personen)
+        delegate: Kirigami.Action {
+            text: modelData.name
+            checkable: true
+            checked: !!seite.sendung && seite.sendung.besitzer === modelData.id
+            onTriggered: seite.ha.besitzerSetzen(seite.sendung.id, modelData.id)
+        }
+        onObjectAdded: (i, o) => fuerWen.children.push(o)
+        onObjectRemoved: (i, o) => { var l = []; for (var k = 0; k < fuerWen.children.length; ++k) if (fuerWen.children[k] !== o) l.push(fuerWen.children[k]); fuerWen.children = l; }
+    }
+
+    Kirigami.PromptDialog {
+        id: nummerDialog
+        title: S.t("Sendungsnummer eintragen")
+        subtitle: S.t("Für Bestellungen aus Mails ohne Nummer: die Nummer von DHL, DPD … – Paket Tracker fragt sie ab jetzt ab.")
+        standardButtons: Kirigami.Dialog.Save | Kirigami.Dialog.Cancel
+        QQC2.TextField { id: neueNummer; placeholderText: S.t("Sendungsnummer") }
+        onAccepted: if (neueNummer.text.trim()) seite.ha.sendungsnummerSetzen(seite.sendung.id, neueNummer.text)
     }
 
     Kirigami.PromptDialog {

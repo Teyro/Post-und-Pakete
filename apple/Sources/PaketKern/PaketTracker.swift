@@ -23,7 +23,21 @@ public enum PaketTracker {
     }
 
     /// Antwort von GET /api/states → Sendungen
-    public static func sendungen(_ zustaende: [[String: Any]]) -> [Sendung] {
+    public struct Stand: Sendable { public var sendungen: [Sendung]; public var personen: [Person] }
+
+    /// „possible“ aus sensor.pakete_heute: Nummern oder Einträge mit number
+    public static func nummern(_ wert: Any?) -> Set<String> {
+        Set((wert as? [Any] ?? []).compactMap { e in (e as? String) ?? ((e as? [String: Any])?["number"] as? String) })
+    }
+
+    public static func personen(_ l: [[String: Any]]) -> [Person] {
+        l.compactMap { p in
+            guard let id = p["id"] as? String, id.hasPrefix("person.") else { return nil }
+            return Person(id: id, name: (p["name"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? String(id.dropFirst(7)).capitalized)
+        }.sorted { $0.name < $1.name }
+    }
+
+    public static func sendungen(_ zustaende: [[String: Any]], moeglich: Set<String> = []) -> [Sendung] {
         zustaende.compactMap { z -> Sendung? in
             guard let id = z["entity_id"] as? String, id.hasPrefix("sensor.paket_"), let a = z["attributes"] as? [String: Any],
                   let nummer = a["number"] as? String, !nummer.isEmpty, let dienst = a["carrier"] as? String else { return nil }
@@ -42,6 +56,12 @@ public enum PaketTracker {
             s.abholort = a["pickup_point"] as? String ?? ""
             s.abholfrist = a["pickup_until"] as? String ?? ""
             s.anbieter = "Paket Tracker"
+            s.zoll = Hinweise.zoll(a["customs_amount"], a["customs_currency"] as? String)
+            s.zollBar = a["customs_cash"] as? Bool ?? false
+            s.geschenk = a["gift"] as? Bool ?? false
+            s.ausgehend = a["outgoing"] as? Bool ?? false
+            s.besitzer = a["owner"] as? String ?? ""
+            s.vielleichtHeute = moeglich.contains(nummer)
             s.ereignisse = (a["events"] as? [[String: Any]] ?? []).map { e in
                 Ereignis(zeit: datum(e["timestamp"]), text: e["text"] as? String ?? "", ort: e["location"] as? String ?? "")
             }
@@ -60,10 +80,10 @@ public enum PaketTracker {
 public extension HomeAssistant {
     /// Nur die Paket-Sensoren rendern lassen – ein paar Kilobyte statt der ganzen /api/states (MB, alle Geräte).
     /// „da“ = Paket Tracker eingerichtet. Braucht einen Admin-Token; sonst fällt die App auf /api/states zurück.
-    static let paketVorlage = #"{%- set ns = namespace(l=[]) -%}{%- for s in states.sensor -%}{%- if s.entity_id.startswith('sensor.paket_') and s.attributes.number is defined -%}{%- set ns.l = ns.l + [{'entity_id': s.entity_id, 'state': s.state, 'last_changed': s.last_changed.isoformat(), 'attributes': s.attributes}] -%}{%- endif -%}{%- endfor -%}{{ {'da': states.sensor.pakete_heute is not none, 'pakete': ns.l} | to_json }}"#
+    static let paketVorlage = #"{%- set ns = namespace(l=[]) -%}{%- for s in states.sensor -%}{%- if s.entity_id.startswith('sensor.paket_') and s.attributes.number is defined -%}{%- set ns.l = ns.l + [{'entity_id': s.entity_id, 'state': s.state, 'last_changed': s.last_changed.isoformat(), 'attributes': s.attributes}] -%}{%- endif -%}{%- endfor -%}{%- set p = namespace(l=[]) -%}{%- for x in states.person -%}{%- set p.l = p.l + [{'id': x.entity_id, 'name': x.name}] -%}{%- endfor -%}{{ {'da': states.sensor.pakete_heute is not none, 'pakete': ns.l, 'personen': p.l, 'moeglich': state_attr('sensor.pakete_heute', 'possible') or []} | to_json }}"#
 
-    /// Pakete aus „Paket Tracker“; nil = nicht eingerichtet (dann kommen die Pakete aus der Briefankündigung)
-    func paketTracker(zeit: TimeInterval = 20) async throws -> [Sendung]? {
+    /// Pakete und Personen aus „Paket Tracker“; nil = nicht eingerichtet (dann kommen die Pakete aus der Briefankündigung)
+    func paketTracker(zeit: TimeInterval = 20) async throws -> PaketTracker.Stand? {
         let merk = basis + "|" + String(token.suffix(6)) // neuer Token kann Admin sein
         if PaketTrackerMerker.vorlageGeht(merk) {
             do {
@@ -71,16 +91,23 @@ public extension HomeAssistant {
                 guard let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { throw HAFehler(status: -2) }
                 let da = j["da"] as? Bool ?? false
                 PaketTrackerMerker.setze(basis, da: da)
-                return da ? PaketTracker.sendungen(j["pakete"] as? [[String: Any]] ?? []) : nil
+                guard da else { return nil }
+                return PaketTracker.Stand(sendungen: PaketTracker.sendungen(j["pakete"] as? [[String: Any]] ?? [], moeglich: PaketTracker.nummern(j["moeglich"])),
+                                          personen: PaketTracker.personen(j["personen"] as? [[String: Any]] ?? []))
             } catch let f as HAFehler where [400, 401, 403, 404, 405, -2].contains(f.status) {
                 PaketTrackerMerker.vorlageGehtNicht(merk) // kein Admin-Token o. Ä.: ab jetzt der alte Weg
             }
         }
         let d = try await anfrage("/api/states", zeit: zeit)
         guard let l = try? JSONSerialization.jsonObject(with: d) as? [[String: Any]] else { throw HAFehler(status: -2) }
-        let da = l.contains { $0["entity_id"] as? String == "sensor.pakete_heute" }
-        PaketTrackerMerker.setze(basis, da: da)
-        return da ? PaketTracker.sendungen(l) : nil
+        let heute = l.first { $0["entity_id"] as? String == "sensor.pakete_heute" }
+        PaketTrackerMerker.setze(basis, da: heute != nil)
+        guard let heute else { return nil }
+        let personen = l.filter { ($0["entity_id"] as? String ?? "").hasPrefix("person.") }.map {
+            ["id": $0["entity_id"] ?? "", "name": ($0["attributes"] as? [String: Any])?["friendly_name"] ?? ""] as [String: Any]
+        }
+        return PaketTracker.Stand(sendungen: PaketTracker.sendungen(l, moeglich: PaketTracker.nummern((heute["attributes"] as? [String: Any])?["possible"])),
+                                  personen: PaketTracker.personen(personen))
     }
 
     /// Ist „Paket Tracker“ eingerichtet? Aus dem letzten Abruf gemerkt, sonst einmal nachfragen
@@ -89,6 +116,21 @@ public extension HomeAssistant {
         let da = (try? await anfrage("/api/states/sensor.pakete_heute", zeit: zeit)) != nil
         PaketTrackerMerker.setze(basis, da: da)
         return da
+    }
+
+    /// Besitzer setzen (person.… oder all)
+    func besitzerSetzen(_ id: String, person: String) async throws {
+        guard let n = PaketTracker.nummer(id) else { return }
+        try await paketTrackerDienst("set_owner", ["number": n, "person": person])
+    }
+    func geschenkSetzen(_ id: String, _ geschenk: Bool) async throws {
+        guard let n = PaketTracker.nummer(id) else { return }
+        try await paketTrackerDienst("set_gift", ["number": n, "gift": geschenk])
+    }
+    /// Bestellung aus einer Mail bekommt die Sendungsnummer des Paketdienstes ("" = wieder entfernen)
+    func sendungsnummerSetzen(_ id: String, nummer: String, dienst: String = "") async throws {
+        guard let n = PaketTracker.nummer(id) else { return }
+        try await paketTrackerDienst("set_tracking_number", ["number": n, "tracking_number": nummer, "carrier": PaketTracker.carrier(dienst)])
     }
 
     func paketTrackerDienst(_ name: String, _ daten: [String: Any]) async throws {

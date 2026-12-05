@@ -65,7 +65,9 @@ function sendungenAus(antwort) {
 }
 
 /** Pakete aus „Paket Tracker“ (parcel_tracker): GET /api/states → Sendungen (Kennung „pt:<nummer>“) */
-function paketTrackerAus(zustaende) {
+function paketTrackerAus(zustaende, moeglich) {
+    var vielleicht = {};
+    (moeglich || []).forEach(function (e) { var n = typeof e === "string" ? e : (e && e.number); if (n) vielleicht[n] = true; });
     var stand = function (z, tage) {
         if (z === "out_for_delivery") return "heute";
         if (z === "awaiting_pickup") return "abholbereit";
@@ -83,6 +85,8 @@ function paketTrackerAus(zustaende) {
             erwartet: a.eta_date || "", zeitfenster: von ? (bis ? von + "–" + bis : von) : "", kundenkonto: "", verfolgen: a.tracking_url || "",
             manuell: true, statusText: a.status_text || "", problem: z.state === "exception", erledigt: false,
             kontoId: "", kontoName: "", anbieter: "Paket Tracker", quelle: "ha", ruecksendung: false,
+            zoll: zollText(a.customs_amount, a.customs_currency), zollBar: !!a.customs_cash, geschenk: !!a.gift, ausgehend: !!a.outgoing,
+            besitzer: a.owner || "", vielleichtHeute: !!vielleicht[a.number],
             abholcode: "", abholort: a.pickup_point || "", abholadresse: "", abholfrist: a.pickup_until || "", ruecksendefrist: "",
             ereignisse: (a.events || []).filter(function (e) { return e && e.text; })
                 .map(function (e) { return { zeit: e.timestamp ? Date.parse(e.timestamp) || 0 : 0, text: e.text, ort: e.location || "" }; })
@@ -93,7 +97,55 @@ function paketTrackerAus(zustaende) {
 /** Nummer aus „pt:<nummer>“, sonst "" */
 function paketTrackerNummer(id) { return String(id || "").indexOf("pt:") === 0 ? String(id).slice(3) : ""; }
 
-function titel(s) { return s.name || s.absender || s.nummer || t("Paket"); }
+/** Geschenke überall nur als „🎁 Geschenk“ (Liste, Widget, Mitteilungen) */
+function titel(s) { return s.geschenk ? t("🎁 Geschenk") : (s.name || s.absender || s.nummer || t("Paket")); }
+
+/** Zoll aus Paket Tracker (12.4, „EUR“) → „12,40 €“ */
+function zollText(betrag, waehrung) {
+    var w = typeof betrag === "number" ? betrag : parseFloat(String(betrag || "").replace(",", "."));
+    if (!(w > 0)) return "";
+    return w.toFixed(2).replace(".", ",") + " " + (!waehrung || waehrung === "EUR" ? "€" : waehrung);
+}
+
+/** Seit wie vielen Tagen ein unterwegs-Paket ohne neue Meldung ist (ab 3), sonst 0 */
+function stocktSeit(s, jetzt) {
+    if (fertig(s) || s.stand !== "unterwegs" || !s.ereignisse || !s.ereignisse.length) return 0;
+    var b = Math.max.apply(null, s.ereignisse.map(function (e) { return e.zeit || 0; }));
+    if (!b) return 0;
+    var tage = Math.floor((jetzt - b) / 86400000);
+    return tage >= 3 ? tage : 0;
+}
+
+/** Nachforschungsauftrag bzw. Kontakt beim Paketdienst */
+function nachforschung(dienst) {
+    return ({ dhl: "https://www.dhl.de/de/privatkunden/kundenservice/nachforschungsauftrag.html",
+              hermes: "https://www.myhermes.de/empfangen/sendungsverfolgung/sendungsinformation/", hes: "https://www.myhermes.de/empfangen/sendungsverfolgung/sendungsinformation/",
+              dpd: "https://www.dpd.com/de/de/support/", gls: "https://gls-group.com/DE/de/service-kontakt/",
+              ups: "https://www.ups.com/de/de/support/file-a-claim.page", amazon: "https://www.amazon.de/gp/css/order-history" })[dienst] || "";
+}
+
+/** Abholfrist endet heute oder morgen */
+function abholfristBald(s, jetzt) {
+    if (s.stand !== "abholbereit" || s.erledigt) return false;
+    var f = tagAus(s.abholfrist);
+    if (!f) return false;
+    var h = new Date(jetzt), heute = new Date(h.getFullYear(), h.getMonth(), h.getDate()).getTime();
+    var tage = Math.round((f - heute) / 86400000);
+    return tage >= 0 && tage <= 1;
+}
+
+/** Morgen-Überblick: „2 Pakete heute: DHL 10–13 Uhr, Hermes · 1 liegt zur Abholung“ – "" wenn nichts ansteht */
+function morgenText(liste, jetzt) {
+    var heute = (liste || []).filter(function (s) { return kommtHeute(s, jetzt) && s.stand !== "abholbereit"; });
+    var abholen = (liste || []).filter(function (s) { return s.stand === "abholbereit" && !s.erledigt; });
+    var teile = [];
+    if (heute.length)
+        teile.push((heute.length === 1 ? t("1 Paket heute") : t("%1 Pakete heute", heute.length)) + ": " + heute.map(function (s) {
+            return [s.dienstName, s.zeitfenster ? t("%1 Uhr", s.zeitfenster) : "", s.zoll ? t("Zoll %1", s.zoll) : ""].filter(function (x) { return x; }).join(" ");
+        }).join(", "));
+    if (abholen.length) teile.push(abholen.length === 1 ? t("1 liegt zur Abholung") : t("%1 liegen zur Abholung", abholen.length));
+    return teile.join(" · ");
+}
 function fertig(s) { return s.stand === "zugestellt" || s.erledigt; }
 
 function isoTag(ms) {
@@ -102,7 +154,7 @@ function isoTag(ms) {
 }
 
 function kommtHeute(s, jetzt) {
-    return !fertig(s) && (s.stand === "heute" || s.stand === "abholbereit" || (!!s.erwartet && s.erwartet === isoTag(jetzt)));
+    return !fertig(s) && !s.ausgehend && (s.stand === "heute" || s.stand === "abholbereit" || !!s.vielleichtHeute || (!!s.erwartet && s.erwartet === isoTag(jetzt)));
 }
 
 /** 1…4: angekündigt · unterwegs · in Zustellung/abholbereit · zugestellt */
@@ -114,10 +166,11 @@ function stufe(s) {
 
 /** {heute, unterwegs, zugestellt, aktiv} – zugestellte der letzten `tage` Tage */
 function gruppen(liste, jetzt, tage) {
-    var g = { heute: [], unterwegs: [], zugestellt: [] };
+    var g = { heute: [], unterwegs: [], zugestellt: [], ausgehend: [] };
     var grenze = jetzt - (tage || 14) * 86400000;
     (liste || []).forEach(function (s) {
         if (fertig(s)) { if (s.datum >= grenze) g.zugestellt.push(s); }
+        else if (s.ausgehend || s.ruecksendung) g.ausgehend.push(s);
         else if (kommtHeute(s, jetzt)) g.heute.push(s);
         else g.unterwegs.push(s);
     });
@@ -131,7 +184,8 @@ function gruppen(liste, jetzt, tage) {
     });
     g.unterwegs.sort(termin);
     g.zugestellt.sort(function (a, b) { return b.datum - a.datum; });
-    g.aktiv = g.heute.concat(g.unterwegs);
+    g.ausgehend.sort(function (a, b) { return b.datum - a.datum; });
+    g.aktiv = g.heute.concat(g.unterwegs, g.ausgehend);
     return g;
 }
 
@@ -226,6 +280,11 @@ function zeile(s, jetzt, mitKonto) {
     var teile = [zumAbholen(s) && s.abholcode ? t("Abholcode %1", s.abholcode) + (s.abholort ? " · " + s.abholort : "") : standText(s, jetzt)];
     if (fertig(s) && rueckgabeOffen(s, jetzt)) teile.push(t("Rückgabe bis %1", kurzTag(rueckgabeBis(s), jetzt)));
     if (s.kundenkonto) teile.push(s.kundenkonto); else if (mitKonto && s.kontoName) teile.push(s.kontoName);
+    if (!fertig(s) && s.zoll) teile.push(t("Zoll %1", s.zoll));
+    if (s.vielleichtHeute && s.stand === "unterwegs") teile.push(t("vielleicht heute"));
+    var st = stocktSeit(s, jetzt);
+    if (st) teile.push(t("%1 Tage ohne Meldung", st));
+    if (abholfristBald(s, jetzt)) teile.push(t("Abholfrist endet"));
     return teile.join(" · ");
 }
 

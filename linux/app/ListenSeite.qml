@@ -109,6 +109,7 @@ Kirigami.ScrollablePage {
             g.heute.forEach(function (s) { m.push({ abschnitt: S.t("Heute"), s: s }); });
             b.unterwegs.forEach(function (x) { m.push({ abschnitt: S.t("Unterwegs"), b: x }); });
             g.unterwegs.forEach(function (s) { m.push({ abschnitt: S.t("Unterwegs"), s: s }); });
+            g.ausgehend.forEach(function (s) { m.push({ abschnitt: S.t("Ausgehend und Rücksendungen"), s: s }); });
             b.angekommen.slice(0, 10).forEach(function (x) { m.push({ abschnitt: S.t("Angekommen"), b: x }); });
             g.zugestellt.forEach(function (s) { m.push({ abschnitt: S.t("Angekommen"), s: s }); });
             return m;
