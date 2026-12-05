@@ -1,6 +1,9 @@
 import Foundation
 import Observation
 import SwiftUI
+#if canImport(Vision)
+import Vision
+#endif
 import UserNotifications
 import WidgetKit
 import Security
@@ -58,7 +61,16 @@ final class Kern {
     }
     var gruppen: Gruppen { Gruppen(sichtbar, tage: einstellungen.tageZugestellt) }
     /// Angekündigte Briefe (nur mit Home Assistant)
-    var briefe: [Brief] { daten?.briefe ?? [] }
+    /// Briefe – ohne Absender aus der Mail mit dem vom Umschlag erkannten
+    var briefe: [Brief] {
+        let erkannt = erkannteAbsender
+        return (daten?.briefe ?? []).map { b in
+            guard b.absender.isEmpty, let a = erkannt[b.id] else { return b }
+            var x = b; x.absender = a; return x
+        }
+    }
+    /// Brief-ID → vom Umschlagbild gelesener Absender (auf dem Gerät gemerkt)
+    private(set) var erkannteAbsender: [String: String] = UserDefaults.standard.dictionary(forKey: "erkannteAbsender") as? [String: String] ?? [:]
     var briefGruppen: BriefGruppen { BriefGruppen(briefe) }
     func brief(_ id: String?) -> Brief? { briefe.first { $0.id == id } }
     var mehrereKonten: Bool { daten?.mehrereKonten ?? false }
@@ -129,6 +141,7 @@ final class Kern {
         Umschlaege.aufraeumen(behalten: Set(briefe.map(\.id)))
         if einstellungen.rueckgabeErinnern && !vorschau { await rueckgabenErinnern() }
         if einstellungen.mitteilungen && !vorschau { await hinweiseMelden() }
+        if !vorschau { await absenderErkennen() }
         widgetsSchreiben()
         nachLaden(self)
     }
@@ -426,6 +439,30 @@ final class Kern {
             }
         }
         d.set(Array(gemeldet.suffix(300)), forKey: "hinweiseGemeldet")
+    }
+
+    /// Absender unbekannt, aber Umschlagbild da: Text auf dem Gerät erkennen (je Brief einmal, höchstens 8 je Durchgang)
+    private func absenderErkennen() async {
+        #if canImport(Vision)
+        let d = UserDefaults.standard
+        var versucht = Set(d.stringArray(forKey: "absenderVersucht") ?? [])
+        let offen = (daten?.briefe ?? []).filter { $0.bild && $0.absender.isEmpty && !versucht.contains($0.id) }.prefix(8)
+        guard !offen.isEmpty else { return }
+        let ha = ha
+        var neu = erkannteAbsender
+        for b in offen {
+            versucht.insert(b.id)
+            guard let bild = await Umschlaege.laden(b.id, ha: ha) else { continue }
+            guard let name = await Task.detached(priority: .utility, operation: { AbsenderErkennung.ausBild(bild) }).value else { continue }
+            neu[b.id] = name
+            // in Home Assistant eintragen, damit ihn Linux, Widgets und „wichtig“ auch sehen (ältere Integration: nur hier)
+            try? await ha.briefAbsender(b.id, name)
+        }
+        erkannteAbsender = neu.filter { id in daten?.briefe.contains { $0.id == id.key } ?? false }
+        d.set(erkannteAbsender, forKey: "erkannteAbsender")
+        d.set(Array(versucht.suffix(500)), forKey: "absenderVersucht")
+        widgetsSchreiben()
+        #endif
     }
 
     /// Erinnerung in der Erinnerungen-App (z. B. „Brief vom Finanzamt beantworten“)

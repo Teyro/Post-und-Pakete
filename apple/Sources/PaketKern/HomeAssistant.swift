@@ -88,6 +88,11 @@ public struct HomeAssistant: Sendable {
         return JSON.lesen(d)?["id"]?.text ?? ""
     }
 
+    /// Vom Umschlag erkannten Absender eintragen (ab Integration 1.10; ältere antworten 404/405 – dann bleibt er nur auf dem Gerät)
+    public func briefAbsender(_ id: String, _ absender: String) async throws {
+        _ = try await anfrage("/api/briefankuendigung/brief/absender", methode: "POST", koerper: ["id": id, "absender": absender], zeit: 10)
+    }
+
     public func entfernen(_ id: String) async throws {
         if let n = PaketTracker.nummer(id) { try await paketTrackerDienst("remove_parcel", ["number": n]); return }
         _ = try await anfrage("/api/briefankuendigung/sendung/entfernen", methode: "POST", koerper: ["id": id])

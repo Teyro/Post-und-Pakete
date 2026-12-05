@@ -250,3 +250,26 @@ final class HinweiseTests: XCTestCase {
         XCTAssertEqual(PaketTracker.personen([["id": "person.anna", "name": "Anna"], ["id": "sensor.x"]]).map(\.name), ["Anna"])
     }
 }
+
+final class AbsenderErkennungTests: XCTestCase {
+    func testBekannteAbsender() {
+        XCTAssertEqual(AbsenderErkennung.absender(["Deutsche Post", "Entgelt bezahlt", "Finanzamt Hamburg-Nord · Postfach 601080 · 22211 Hamburg", "Herrn", "Kim Muster"]),
+                       "Finanzamt Hamburg-Nord")
+        XCTAssertEqual(AbsenderErkennung.absender(["AOK NordWest", "Kim Muster", "Musterweg 1", "22111 Hamburg"]), "AOK NordWest")
+        XCTAssertEqual(AbsenderErkennung.absender(["Ihre Kfz-Steuer 2027"]), "Hauptzollamt")
+    }
+
+    func testAbsenderzeileUndFirma() {
+        XCTAssertEqual(AbsenderErkennung.absender(["Muster Möbel GmbH · Hauptstr. 3 · 20095 Hamburg", "Frau", "Kim Muster"]), "Muster Möbel GmbH")
+        XCTAssertEqual(AbsenderErkennung.absender(["Zahnarztpraxis Dr. Weiß, Am Markt 2, 21029 Hamburg", "Kim Muster"]), "Zahnarztpraxis Dr. Weiß")
+        XCTAssertEqual(AbsenderErkennung.absender(["Hausverwaltung Nord KG", "Kim Muster", "Musterweg 1", "22111 Hamburg"]), "Hausverwaltung Nord KG")
+    }
+
+    func testLieberNichtsAlsFalsch() {
+        XCTAssertNil(AbsenderErkennung.absender(["Kim Muster", "Musterweg 1", "22111 Hamburg"]))
+        XCTAssertNil(AbsenderErkennung.absender(["Deutsche Post", "Dialogpost", "www.beispiel.de"]))
+        XCTAssertNil(AbsenderErkennung.absender([]))
+        XCTAssertNil(AbsenderErkennung.absender(["Kim Seidel", "Musterweg 1"])) // „SE“ nur als eigenes Wort
+        XCTAssertEqual(AbsenderErkennung.absender(["Förderverein Grundschule e.V.", "Kim Muster"]), "Förderverein Grundschule e.V.")
+    }
+}
