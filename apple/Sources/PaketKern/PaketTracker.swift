@@ -146,8 +146,8 @@ enum PaketTrackerMerker {
 
     static func da(_ basis: String) -> Bool? {
         schloss.lock(); defer { schloss.unlock() }
-        guard let (da, seit) = daSeit[basis], Date().timeIntervalSince(seit) < 600 else { return nil }
-        return da
+        guard let e = daSeit[basis], Date().timeIntervalSince(e.1) < 600 else { return nil }
+        return e.0
     }
     static func setze(_ basis: String, da: Bool) { schloss.lock(); daSeit[basis] = (da, Date()); schloss.unlock() }
     static func vorlageGeht(_ basis: String) -> Bool { schloss.lock(); defer { schloss.unlock() }; return !ohneVorlage.contains(basis) }

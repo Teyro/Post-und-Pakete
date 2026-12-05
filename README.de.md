@@ -21,6 +21,16 @@ Dienste, fragt auf Wunsch DHL und 17TRACK nach dem aktuellen Stand und hält all
 - **Siri & Kurzbefehle:** „Welche Pakete kommen heute mit Post & Pakete?“, „Sendung mit Post & Pakete verfolgen“
 - Deutsch und Englisch, hell und dunkel, Updates (Mac und Linux mit einem Klick)
 
+## Neu in 2.6
+
+- **Zoll** am Paket („Zoll 12,40 € – bar bereithalten“) und als Mitteilung am Zustelltag
+- **Vielleicht heute**, **Für wen?** (Personen aus Home Assistant, Filter „Nur meine Pakete“), **Geschenk-Modus**
+  (überall nur „🎁 Geschenk“) und **Sendungsnummer eintragen** für Bestellungen aus Mails – mit „Paket Tracker“
+- **Ausgehend und Rücksendungen** als eigener Bereich
+- **Mitteilungen:** Überblick um 7 Uhr, Abholfrist endet morgen, Paket hängt seit 3 Tagen fest (mit Link zum Nachforschen)
+- **Briefe:** Absender vom Umschlag erkennen (iPhone/Mac, Texterkennung auf dem Gerät; mit Briefankündigung ≥ 1.10 für alle Geräte)
+- Schneller: Pakete kommen über eine schlanke Abfrage statt der ganzen Zustandsliste von Home Assistant (Admin-Token; sonst wie bisher)
+
 ## Neu in 2.0: Post & Pakete – eine App für Briefe und Pakete
 
 Aus *Post & Pakete*, *Briefankündigung Desktop* und dem Scriptable-Widget wird eine App: **Briefe** (Umschlagbild,

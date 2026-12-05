@@ -482,7 +482,7 @@ struct HinweisKarte: View {
                 Text(text).font(.caption).foregroundStyle(.secondary)
             }
             Spacer()
-            if let (name, url) = link { Link(name, destination: url).buttonStyle(.bordered) }
+            if let link { Link(link.0, destination: link.1).buttonStyle(.bordered) }
         }
         .padding()
         .background(farbe.opacity(0.08), in: RoundedRectangle(cornerRadius: 16, style: .continuous))

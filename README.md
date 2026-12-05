@@ -21,6 +21,16 @@ mails, optionally asks DHL and 17TRACK for the live status, and keeps all your d
 - **Siri & Shortcuts:** “Which parcels arrive today with Post & Pakete?”, “Track a shipment with Post & Pakete”
 - German and English, light and dark, updates (one click on Mac and Linux)
 
+## New in 2.6
+
+- **Customs** on the parcel (“Customs €12.40 – have cash ready”) and as a notification on delivery day
+- **Maybe today**, **For whom?** (people from Home Assistant, filter “Only my parcels”), **gift mode** (shown only as “🎁 Gift”)
+  and **add tracking number** for orders from emails – with “Parcel Tracker”
+- **Outgoing and returns** as their own section
+- **Notifications:** overview at 7 am, pickup deadline ends tomorrow, parcel stuck for 3 days (with a link to open an inquiry)
+- **Letters:** sender recognised from the envelope (iPhone/Mac, on-device text recognition; with Briefankündigung ≥ 1.10 for all devices)
+- Faster: parcels come from a slim query instead of Home Assistant’s whole state list (admin token; otherwise as before)
+
 ## New in 2.0: Post & Pakete – one app for letters and parcels
 
 *Post & Pakete*, *Briefankündigung Desktop* and the Scriptable widget become one app: **letters** (envelope picture,

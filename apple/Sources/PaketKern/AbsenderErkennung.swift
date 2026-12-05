@@ -33,7 +33,7 @@ public enum AbsenderErkennung {
         // 1. bekannte Absender: die Zeile selbst („Finanzamt Hamburg-Nord“), wenn sie kurz ist, sonst der Name
         for z in saubere {
             let k = z.lowercased()
-            if let (_, name) = bekannt.first(where: { wort(k, $0.0) }) {
+            if let name = bekannt.first(where: { wort(k, $0.0) })?.1 {
                 let teil = vorTrenner(z)
                 return teil.count <= 45 && teil.lowercased().contains(name.lowercased().split(separator: " ").first.map(String.init) ?? "") ? teil : name
             }
