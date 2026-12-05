@@ -175,3 +175,17 @@ final class PaketTrackerTests: XCTestCase {
         XCTAssertNil(PaketTracker.nummer("abc"))
     }
 }
+
+final class PaketVorlageTests: XCTestCase {
+    /// So antwortet /api/template mit HomeAssistant.paketVorlage (echte Antwort, gekürzt)
+    func testVorlagenAntwort() throws {
+        let antwort = #"{"da":true,"pakete":[{"entity_id":"sensor.paket_357652876751","state":"in_transit","last_changed":"2026-12-04T05:59:11.988397+00:00","attributes":{"carrier":"dhl","carrier_name":"DHL","number":"357652876751","name":"Notebook","eta_date":null,"eta_from":null,"eta_to":null,"days_until":null,"pickup_point":null,"pickup_until":null,"status_text":null,"last_update":"2026-12-05T07:10:14.353643+00:00","events":[],"tracking_ref":null,"tracking_url":"https://www.dhl.de/x"}}]}"#
+        let j = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(antwort.utf8)) as? [String: Any])
+        XCTAssertEqual(j["da"] as? Bool, true)
+        let s = PaketTracker.sendungen(j["pakete"] as? [[String: Any]] ?? [])
+        XCTAssertEqual(s.map(\.id), ["pt:357652876751"])
+        XCTAssertEqual(s.first?.nummer, "357652876751") // tracking_ref null → Nummer
+        XCTAssertEqual(s.first?.absender, "Notebook")
+        XCTAssertTrue(HomeAssistant.paketVorlage.contains("sensor.paket_") && HomeAssistant.paketVorlage.contains("to_json"))
+    }
+}

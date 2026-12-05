@@ -64,9 +64,27 @@ public struct DirektListe: Codable, Equatable, Sendable {
     /// Offene Sendungen bei den Anbietern abfragen; gibt die geänderten (alt, neu) zurück
     public mutating func aktualisieren(_ v: Verfolgung, jetzt: Date = Date()) async -> [(alt: Sendung, neu: Sendung)] {
         var aenderungen: [(alt: Sendung, neu: Sendung)] = []
-        for i in sendungen.indices where !sendungen[i].fertig || jetzt.timeIntervalSince(sendungen[i].datum) < 3600 {
+        let offen = sendungen.indices.filter { !sendungen[$0].fertig || jetzt.timeIntervalSince(sendungen[$0].datum) < 3600 }
+        // höchstens 4 gleichzeitig – eine langsame Anbieterkette hält die anderen nicht mehr auf
+        var spuren: [Int: Spur] = [:]
+        let alle = sendungen
+        await withTaskGroup(of: (Int, Spur?).self) { gruppe in
+            var naechste = 0
+            func starten() {
+                guard naechste < offen.count else { return }
+                let i = offen[naechste], s = alle[i]
+                naechste += 1
+                gruppe.addTask { (i, await v.abfragen(s.nummer, dienst: s.dienst).spur) }
+            }
+            for _ in 0..<min(4, offen.count) { starten() }
+            for await (i, spur) in gruppe {
+                if let spur { spuren[i] = spur }
+                starten()
+            }
+        }
+        for i in offen {
+            guard let spur = spuren[i] else { continue }
             let s = sendungen[i]
-            guard let spur = await v.abfragen(s.nummer, dienst: s.dienst).spur else { continue }
             var neu = s
             if neu.uebernehmen(spur, jetzt: jetzt) {
                 sendungen[i] = neu

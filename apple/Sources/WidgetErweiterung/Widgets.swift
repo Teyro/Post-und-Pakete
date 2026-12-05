@@ -109,7 +109,8 @@ struct Zeitleiste: AppIntentTimelineProvider {
             }
         }
         e.daten.inhalt = configuration.inhalt.rawValue
-        if ha.eingerichtet { await ha.diagnose(quelle: WidgetBericht.quelle, bericht: WidgetBericht.text(art: "Widget", herkunft: herkunft, eintrag: e, seit: beginn)) }
+        // Diagnose nur noch bei Fehlern (die Ursache „leeres Widget“ ist seit 2.4.1 bekannt) – spart eine Anfrage je Aktualisierung
+        if ha.eingerichtet && !e.daten.fehler.isEmpty { await ha.diagnose(quelle: WidgetBericht.quelle, bericht: WidgetBericht.text(art: "Widget", herkunft: herkunft, eintrag: e, seit: beginn)) }
         return e
     }
 }
@@ -161,7 +162,7 @@ struct EinfacheZeitleiste: TimelineProvider {
                     e.daten.fehler = error.localizedDescription
                 }
             }
-            if ha.eingerichtet { await ha.diagnose(quelle: WidgetBericht.quelle, bericht: WidgetBericht.text(art: "Widget (einfach)", herkunft: herkunft, eintrag: e, seit: beginn)) }
+            if ha.eingerichtet && !e.daten.fehler.isEmpty { await ha.diagnose(quelle: WidgetBericht.quelle, bericht: WidgetBericht.text(art: "Widget (einfach)", herkunft: herkunft, eintrag: e, seit: beginn)) }
             let mitternacht = Calendar.current.startOfDay(for: Date().addingTimeInterval(86400))
             completion(Timeline(entries: [e], policy: .after(min(Date().addingTimeInterval(e.daten.fehler.isEmpty ? 1800 : 600), mitternacht))))
         }

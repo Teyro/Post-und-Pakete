@@ -60,6 +60,7 @@ QtObject {
 
     function neuVerbinden() {
         abgelehnt = false;
+        ohneVorlage = false; // neuer Token kann Admin sein
         haSendungen = [];
         briefe = [];
         bilder = {};
@@ -161,10 +162,34 @@ QtObject {
     property bool paketTracker: false
     property var ptSendungen: []
 
+    // Nur die Paket-Sensoren rendern lassen (ein paar KB statt der ganzen /api/states mit allen Geräten);
+    // braucht einen Admin-Token – sonst einmal merken und den alten Weg nehmen
+    readonly property string paketVorlage: "{%- set ns = namespace(l=[]) -%}{%- for s in states.sensor -%}{%- if s.entity_id.startswith(\x27sensor.paket_\x27) and s.attributes.number is defined -%}{%- set ns.l = ns.l + [{\x27entity_id\x27: s.entity_id, \x27state\x27: s.state, \x27last_changed\x27: s.last_changed.isoformat(), \x27attributes\x27: s.attributes}] -%}{%- endif -%}{%- endfor -%}{{ {\x27da\x27: states.sensor.pakete_heute is not none, \x27pakete\x27: ns.l} | to_json }}"
+    property bool ohneVorlage: false
+
     function laden() {
         direktAktualisieren();
         if (!eingerichtet || abgelehnt) return;
         laedt = true;
+        if (!ohneVorlage) {
+            anfrage("POST", "/api/template", { template: paketVorlage }, function (j, text, status) {
+                if (j && typeof j.da === "boolean") {
+                    paketTracker = j.da;
+                    ptSendungen = j.da ? Logik.paketTrackerAus(j.pakete) : [];
+                    ladenBriefe();
+                    return;
+                }
+                if (status === 0) { laedt = false; fehler = text; return; } // nicht erreichbar: nichts umstellen
+                // 401/403 heißt hier nur „kein Admin-Token“ – nicht als abgelehnt werten, der alte Weg prüft den Token
+                ohneVorlage = true; abgelehnt = false;
+                ladenStates();
+            });
+            return;
+        }
+        ladenStates();
+    }
+
+    function ladenStates() {
         anfrage("GET", "/api/states", null, function (alle) {
             var da = !!alle && alle.some(function (z) { return z.entity_id === "sensor.pakete_heute"; });
             paketTracker = da;
