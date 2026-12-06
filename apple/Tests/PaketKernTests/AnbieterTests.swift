@@ -144,6 +144,24 @@ final class AnbieterTests: XCTestCase {
         XCTAssertTrue(alle[0].ruecksendung)
     }
 
+    func testMitStaenden() {
+        var start = DirektListe()
+        let a = start.hinzufuegen(nummer: "A1", dienst: "dhl", name: "")
+        let b = start.hinzufuegen(nummer: "B1", dienst: "dhl", name: "")
+        var frisch = start                       // Abruf: A bekommt einen Stand, Auto-Neuzugang C
+        frisch.sendungen[frisch.sendungen.firstIndex { $0.id == a.id }!].stand = "heute"
+        let c = frisch.hinzufuegen(nummer: "C1", dienst: "dhl", name: "")
+        var jetzt = start                        // während des Abrufs: B entfernt, A umbenannt, D hinzugefügt
+        jetzt.entfernen(b.id)
+        jetzt.sendungen[jetzt.sendungen.firstIndex { $0.id == a.id }!].name = "Jacke"
+        let d = jetzt.hinzufuegen(nummer: "D1", dienst: "dhl", name: "")
+        let erg = jetzt.mitStaenden(von: frisch, vorher: Set(start.sendungen.map(\.id)))
+        XCTAssertEqual(Set(erg.sendungen.map(\.id)), [a.id, c.id, d.id])
+        let neuA = erg.sendungen.first { $0.id == a.id }
+        XCTAssertEqual(neuA?.stand, "heute")
+        XCTAssertEqual(neuA?.name, "Jacke")
+    }
+
     func testStatistik() {
         let kal = Calendar(identifier: .gregorian)
         let jetzt = kal.date(from: DateComponents(year: 2026, month: 10, day: 21))!

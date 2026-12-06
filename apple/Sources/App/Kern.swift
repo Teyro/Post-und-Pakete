@@ -122,8 +122,9 @@ final class Kern {
             fehler = ""
         }
         if !vorschau {
-            // ohne await auf die Eigenschaft: Kopie bearbeiten, dann zurückschreiben
+            // Kopie abfragen, danach in den dann aktuellen Stand übernehmen (Hinzufügen/Entfernen während des Abrufs geht nicht verloren)
             var liste = direkt
+            let vorherIds = Set(liste.sendungen.map(\.id))
             // Sendungen aus Home Assistant ohne Verlauf selbst mitverfolgen (z. B. DHL ohne Schlüssel in Home Assistant)
             for s in (daten?.sendungen ?? []).prefix(30) where s.ereignisse.isEmpty && !s.fertig && !s.nummer.isEmpty
                 && !liste.sendungen.contains(where: { $0.nummer == s.nummer.uppercased() }) && !verfolgung.moeglich(s.dienst).isEmpty {
@@ -132,8 +133,8 @@ final class Kern {
             if !liste.sendungen.isEmpty {
                 _ = await liste.aktualisieren(verfolgung)
             }
-            direkt = liste
-            liste.speichern()
+            direkt = direkt.mitStaenden(von: liste, vorher: vorherIds)
+            direkt.speichern()
             await abgleichen()
         }
         if einstellungen.mitteilungen && !vorher.isEmpty { await melden(alt: vorher, neu: alle) }
@@ -268,12 +269,14 @@ final class Kern {
         if auswahl == s.id { auswahl = nil }
         var liste = direkt
         let nummer = s.nummer
-        liste.sendungen.removeAll { $0.id == s.id || (!nummer.isEmpty && $0.nummer == nummer) }
+        // Bestellungen ohne Sendungsnummer nie über die (leere) Nummer zuordnen – sonst trifft es ein anderes Paket
+        let gleich: (Sendung) -> Bool = { $0.id == s.id || (!nummer.isEmpty && $0.nummer == nummer) }
+        liste.sendungen.removeAll(where: gleich)
         direkt = liste
         liste.speichern()
-        if s.quelle == "ha" || daten?.sendungen.contains(where: { $0.nummer == nummer && $0.manuell }) == true {
+        if s.quelle == "ha" || daten?.sendungen.contains(where: { gleich($0) && $0.manuell }) == true {
             let ha = ha
-            let id = daten?.sendungen.first(where: { $0.id == s.id || $0.nummer == nummer })?.id ?? s.id
+            let id = daten?.sendungen.first(where: { $0.id == s.id })?.id ?? daten?.sendungen.first(where: gleich)?.id ?? s.id
             _ = await aktion { try await ha.entfernen(id) }
         } else {
             widgetsSchreiben()
@@ -282,7 +285,7 @@ final class Kern {
 
     func umbenennen(_ s: Sendung, _ name: String) async {
         var liste = direkt
-        for i in liste.sendungen.indices where liste.sendungen[i].id == s.id || liste.sendungen[i].nummer == s.nummer {
+        for i in liste.sendungen.indices where liste.sendungen[i].id == s.id || (!s.nummer.isEmpty && liste.sendungen[i].nummer == s.nummer) {
             liste.sendungen[i].name = name
         }
         direkt = liste
@@ -417,10 +420,12 @@ final class Kern {
             try? await zentrale.add(UNNotificationRequest(identifier: id, content: c, trigger: ausloeser))
         }
         let offen = sichtbar.filter { !$0.fertig }
-        // Morgen-Überblick: für den nächsten 7-Uhr-Termin mit dem, was dann ansteht (wird bei jedem Laden erneuert)
-        zentrale.removePendingNotificationRequests(withIdentifiers: ["morgen"])
+        // geplante Mitteilungen werden bei jedem Laden neu angelegt – alte weg (abgeholt, Schalter aus, Paket entfernt)
+        let geplant = await zentrale.pendingNotificationRequests().map(\.identifier).filter { $0 == "morgen" || $0.hasPrefix("abhol-") }
+        zentrale.removePendingNotificationRequests(withIdentifiers: geplant)
+        // Morgen-Überblick: für den nächsten 7-Uhr-Termin mit dem, was dann ansteht
         if e.morgenUeberblick, let sieben = k.nextDate(after: jetzt, matching: DateComponents(hour: 7, minute: 0), matchingPolicy: .nextTime),
-           let text = Hinweise.morgen(offen, jetzt: sieben, geschenkeVerbergen: e.geschenkeVerbergen) {
+           let text = Hinweise.morgen(offen, jetzt: sieben) {
             await senden("morgen", T("Heute kommt Post"), text, um: sieben)
         }
         var gemeldet = Set(d.stringArray(forKey: "hinweiseGemeldet") ?? [])

@@ -51,8 +51,6 @@ struct WidgetDaten {
     static var leer: WidgetDaten { WidgetDaten(uebersicht: nil, eingerichtet: false) }
 }
 
-func sendungsLink(_ s: Sendung) -> URL { URL(string: "paketbote://sendung/\(s.id)")! }
-
 /// Kopf: Symbol, „2 Briefe, 3 Pakete unterwegs“, rechts „2 heute“
 struct WidgetKopf: View {
     let daten: WidgetDaten

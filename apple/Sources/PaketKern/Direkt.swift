@@ -96,6 +96,22 @@ public struct DirektListe: Codable, Equatable, Sendable {
         return aenderungen
     }
 
+    /// Ergebnis eines Abrufs (`frisch`, begonnen mit den IDs `vorher`) in den jetzigen Stand übernehmen: währenddessen
+    /// Hinzugefügtes bleibt, währenddessen Entferntes bleibt weg, Name und Abhaken von jetzt gewinnen
+    public func mitStaenden(von frisch: DirektListe, vorher: Set<String>) -> DirektListe {
+        let neu = Dictionary(frisch.sendungen.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        var erg = self
+        erg.sendungen = sendungen.compactMap { s in
+            guard vorher.contains(s.id) else { return s }
+            guard var f = neu[s.id] else { return nil } // beim Abruf aufgeräumt
+            f.name = s.name; f.erledigt = s.erledigt; f.ruecksendung = s.ruecksendung
+            return f
+        }
+        let da = Set(erg.sendungen.map(\.id))
+        erg.sendungen.insert(contentsOf: frisch.sendungen.filter { !vorher.contains($0.id) && !da.contains($0.id) }, at: 0)
+        return erg
+    }
+
     /// Foto zur Sendung (JPEG auf dem Gerät)
     public static func foto(_ id: String) -> URL { ordner.appendingPathComponent("foto-\(id).jpg") }
 }

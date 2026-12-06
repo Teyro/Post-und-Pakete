@@ -67,7 +67,6 @@ extension Texte {
     public static func briefe(_ n: Int) -> String { n == 1 ? T("1 Brief") : T("%1 Briefe", "\(n)") }
 
     /// Kopf der Briefe: „3 Briefe unterwegs“
-    public static func briefTitel(_ offen: [Brief]) -> String { offen.isEmpty ? T("Keine Briefe angekündigt") : T("%1 unterwegs", briefe(offen.count)) }
 
     /// Für Siri und die Morgen-Mitteilung: Briefe und Pakete, die heute kommen
     public static func postSatz(_ briefe: BriefGruppen, _ pakete: Gruppen) -> String {

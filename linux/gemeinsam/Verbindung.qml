@@ -221,8 +221,9 @@ QtObject {
     }
 
     function ladenStates() {
-        anfrage("GET", "/api/states", null, function (alle) {
-            var da = !!alle && alle.some(function (z) { return z.entity_id === "sensor.pakete_heute"; });
+        anfrage("GET", "/api/states", null, function (alle, text) {
+            if (!Array.isArray(alle)) { laedt = false; fehler = text || S.t("Unerwartete Antwort von Home Assistant."); return; } // nichts umstellen
+            var da = alle.some(function (z) { return z.entity_id === "sensor.pakete_heute"; });
             paketTracker = da;
             var heute = da ? alle.find(function (z) { return z.entity_id === "sensor.pakete_heute"; }) : null;
             ptSendungen = da ? Logik.paketTrackerAus(alle, heute && heute.attributes ? heute.attributes.possible : []) : [];

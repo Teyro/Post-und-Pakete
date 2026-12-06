@@ -50,7 +50,7 @@ public enum Hinweise {
     }
 
     /// Morgen-Überblick: „2 Pakete heute: DHL 10–13 Uhr, Hermes · 1 liegt zur Abholung“ – nil, wenn heute nichts ansteht
-    public static func morgen(_ sendungen: [Sendung], jetzt: Date = Date(), kalender: Calendar = .current, geschenkeVerbergen: Bool = true) -> String? {
+    public static func morgen(_ sendungen: [Sendung], jetzt: Date = Date(), kalender: Calendar = .current) -> String? {
         let heute = sendungen.filter { $0.kommtHeute(jetzt: jetzt, kalender: kalender) && $0.stand != "abholbereit" }
         let abholen = sendungen.filter { $0.stand == "abholbereit" && !$0.erledigt }
         var teile: [String] = []

@@ -47,12 +47,10 @@ public enum JSON: Equatable, Sendable, Codable {
     public var bool: Bool? { if case .bool(let b) = self { return b }; return nil }
     public var liste: [JSON]? { if case .liste(let a) = self { return a }; return nil }
     public var objekt: [String: JSON]? { if case .objekt(let o) = self { return o }; return nil }
-    public var istNull: Bool { if case .null = self { return true }; return false }
 
     public static func lesen(_ daten: Data) -> JSON? { try? JSONDecoder().decode(JSON.self, from: daten) }
     public static func lesen(_ text: String) -> JSON? { lesen(Data(text.utf8)) }
     public var daten: Data { (try? JSONEncoder().encode(self)) ?? Data() }
-    public var zeichenkette: String { String(decoding: daten, as: UTF8.self) }
 }
 
 extension JSON: ExpressibleByStringLiteral, ExpressibleByIntegerLiteral, ExpressibleByFloatLiteral,

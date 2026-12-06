@@ -53,7 +53,8 @@ public struct HomeAssistant: Sendable {
     /// zeit: höchstens so lange warten (Widgets haben nur wenige Sekunden)
     /// Mit „Paket Tracker“: Pakete von dort, aus „Briefankündigung“ nur noch die Briefe (fehlt sie, eben ohne Briefe)
     public func laden(zeit: TimeInterval = 20) async throws -> Uebersicht {
-        async let pt: PaketTracker.Stand?? = try? paketTracker(zeit: zeit)
+        let ptVorher = PaketTrackerMerker.da(basis)
+        async let pt: (PaketTracker.Stand?, Error?) = { do { return (try await paketTracker(zeit: zeit), nil) } catch { return (nil, error) } }()
         var brief: Uebersicht?
         var fehler: Error?
         do {
@@ -61,7 +62,11 @@ public struct HomeAssistant: Sendable {
             guard let j = JSON.lesen(d), let u = Uebersicht.aus(j) else { throw HAFehler(status: -2) }
             brief = u.nur(konto: konto)
         } catch { fehler = error }
-        if let stand = (await pt) ?? nil {
+        let (ptStand, ptFehler) = await pt
+        // Paket Tracker ist da, antwortet aber gerade nicht: nicht auf die Pakete der Briefankündigung umspringen
+        // (andere IDs → doppelte Mitteilungen, Widgets zeigen Altes) – lieber Fehler, der letzte Stand bleibt stehen
+        if let ptFehler, ptVorher == true { throw ptFehler }
+        if let stand = ptStand {
             var u = brief ?? Uebersicht(version: 4)
             // eigene Sendungen der App („direkt“) bleiben, die Pakete der Briefankündigung entfallen
             u.sendungen = stand.sendungen + u.sendungen.filter { $0.quelle == "direkt" }
