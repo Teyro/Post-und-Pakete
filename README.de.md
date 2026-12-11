@@ -21,6 +21,13 @@ Dienste, fragt auf Wunsch DHL und 17TRACK nach dem aktuellen Stand und hält all
 - **Siri & Kurzbefehle:** „Welche Pakete kommen heute mit Post & Pakete?“, „Sendung mit Post & Pakete verfolgen“
 - Deutsch und Englisch, hell und dunkel, Updates (Mac und Linux mit einem Klick)
 
+## Neu in 2.8
+- **Archiv**: zugestellte Pakete wandern nach einstellbaren Tagen von selbst hinein (Einstellungen → „Zugestellte nach … Tagen ins Archiv“),
+  von Hand per langem Drücken → „Ins Archiv“. Im Archiv: nach Monat, Suche, „Zurück in die Liste“, Löschen; die Statistik zählt Archiviertes mit.
+- **Zuweisen** per langem Drücken: mir, der anderen Person oder uns beiden (Personen aus Home Assistant) – auch für direkt verfolgte Pakete (dann nur auf dem Gerät)
+- **iOS-Systemfarben** für Etappen, Tönung und Fortschritt (passen sich hell/dunkel an); die Logos bleiben in den Hausfarben
+- Ab 2.8 nur noch iPhone/iPad und Mac – die Linux-App liegt weiter im Ordner `linux/`, wird aber nicht mehr gebaut
+
 ## Neu in 2.7
 - **Etappen je Paketdienst** statt eines unbeschrifteten Balkens: DHL „Im Paketzentrum“, Hermes „Bei Hermes“, DPD „Im Depot“,
   UPS „Label erstellt“, Amazon „Versandt“ … – in der Liste kompakt („Im Paketzentrum · 2/4“), im Detail als Schritte mit

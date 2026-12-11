@@ -45,7 +45,7 @@ struct Fortschritt: View {
     var hoehe: CGFloat = 5
 
     var body: some View {
-        let farbe: Color = sendung.problem ? .orange : sendung.stufe == 4 ? .green : .accentColor
+        let farbe: Color = sendung.problem ? .orange : sendung.stufe == 4 ? .green : Dienst.farbe(sendung.dienst)
         HStack(spacing: 3) {
             ForEach(1...4, id: \.self) { i in
                 Capsule()
@@ -84,9 +84,19 @@ func standFarbe(_ s: Sendung) -> Color {
 // MARK: Liquid Glass und Etappen je Dienst (2.7)
 
 extension Dienst {
-    /// Farbe des Dienstes für Balken und Tönung: die Hausfarbe – bei sehr dunklen (GLS, UPS, Amazon) die Akzentfarbe,
-    /// sonst wäre der Balken im Dunkelmodus kaum zu sehen
-    static func farbe(_ d: String) -> Color { Color(["gls", "ups", "amazon"].contains(d) ? farben(d).schrift : farben(d).hintergrund) }
+    /// Farbe des Dienstes für Balken, Tönung und Etiketten: die passende iOS-Systemfarbe (passt sich hell/dunkel an
+    /// wie in den Apple-Apps); das Logo selbst bleibt in der Hausfarbe
+    static func farbe(_ d: String) -> Color {
+        switch d {
+        case "dhl": .yellow
+        case "hermes", "hes": .cyan
+        case "dpd": .red
+        case "gls": .indigo
+        case "ups": .brown
+        case "amazon": .orange
+        default: .accentColor
+        }
+    }
 }
 
 extension View {

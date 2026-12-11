@@ -11,53 +11,7 @@ permissions:
   contents: write
 
 jobs:
-  linux:
-    name: Linux (App und Plasma-Widget)
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-      - name: Übersetzungen und Logik prüfen
-        run: |
-          node werkzeuge/texte.mjs --streng
-          node werkzeuge/baue-uebersetzungen.mjs
-          git diff --exit-code -- linux/gemeinsam/uebersetzung.js || { echo "uebersetzung.js ist nicht aktuell – node werkzeuge/baue-uebersetzungen.mjs"; exit 1; }
-          node linux/test/logik-test.mjs
-          sh -n linux/installieren.sh
-          sh -n linux/aktualisieren.sh
-          grep -q "VERSION = \"$(cat apple/VERSION)\"" linux/gemeinsam/version.js || { echo "linux/gemeinsam/version.js passt nicht zu apple/VERSION"; exit 1; }
-      - name: Paket bauen
-        run: |
-          VERSION=$(cat apple/VERSION)
-          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then VERSION="${GITHUB_REF#refs/tags/v}"; fi
-          sed -i "s/\"Version\": \"[0-9.]*\"/\"Version\": \"$VERSION\"/" linux/plasmoid/package/metadata.json
-          sed -i "s/VERSION = \"[0-9.]*\"/VERSION = \"$VERSION\"/" linux/gemeinsam/version.js
-          mkdir -p dateien
-          tar czf "dateien/post-und-pakete-linux-$VERSION.tar.gz" --exclude=test --exclude=flatpak --transform 's,^linux,post-und-pakete,' linux
-          tar tzf "dateien/post-und-pakete-linux-$VERSION.tar.gz" | head -30
-      - uses: actions/upload-artifact@v5
-        with:
-          name: linux
-          path: dateien
-
-  flatpak:
-    name: Linux (Flatpak)
-    runs-on: ubuntu-latest
-    container:
-      image: ghcr.io/flathub-infra/flatpak-github-actions:kde-6.9
-      options: --privileged
-    steps:
-      - uses: actions/checkout@v5
-      - uses: flatpak/flatpak-github-actions/flatpak-builder@v6
-        with:
-          bundle: PostUndPakete.flatpak
-          manifest-path: linux/flatpak/de.teyro.Paketbote.yml
-          cache-key: flatpak-${{ github.sha }}
-          upload-artifact: false
-      - uses: actions/upload-artifact@v5
-        with:
-          name: flatpak
-          path: PostUndPakete.flatpak
-
+  # Seit 2.8 nur noch iPhone/iPad und Mac – die Linux-App (linux/) bleibt im Repo, wird aber nicht mehr gebaut.
   apple:
     name: iPhone und Mac
     runs-on: macos-26
@@ -139,22 +93,13 @@ jobs:
   release:
     name: Release
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [apple, linux, flatpak]
+    needs: [apple]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v5
         with:
           name: apps
           path: dateien
-      - uses: actions/download-artifact@v5
-        with:
-          name: linux
-          path: dateien
-      - uses: actions/download-artifact@v5
-        with:
-          name: flatpak
-          path: flatpak
-      - run: mv flatpak/PostUndPakete.flatpak "dateien/PostUndPakete-${GITHUB_REF_NAME#v}.flatpak"
       - name: Dateien an das Release hängen
         env:
           GH_TOKEN: ${{ github.token }}

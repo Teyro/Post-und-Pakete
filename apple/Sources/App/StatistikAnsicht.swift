@@ -10,7 +10,9 @@ struct StatistikAnsicht: View {
     @State private var laedt = true
 
     var body: some View {
-        let st = Statistik(archiv: archiv, sendungen: kern.alle)
+        // auch archivierte Pakete zählen (sonst fehlen sie, sobald sie ins Archiv gewandert sind)
+        let ids = Set(kern.alle.map(\.id))
+        let st = Statistik(archiv: archiv, sendungen: kern.alle + kern.archiv.sendungen.filter { !ids.contains($0.id) })
         List {
             Section {
                 Chart(st.monate) { m in

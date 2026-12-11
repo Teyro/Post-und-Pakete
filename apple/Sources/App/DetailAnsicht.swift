@@ -165,10 +165,6 @@ struct DetailAnsicht: View {
         return nil
     }
 
-    @ViewBuilder private func besitzerLabel(_ name: String, _ gewaehlt: Bool) -> some View {
-        if gewaehlt { Label(name, systemImage: "checkmark") } else { Text(name) }
-    }
-
     private var knoepfe: some View {
         HStack(spacing: 10) {
             if let u = sendung.verfolgenURL {
@@ -192,13 +188,13 @@ struct DetailAnsicht: View {
                 if !sendung.fertig, let u = Dienst.paketsteuerung(sendung.dienst, sendung.nummer) {
                     Link(destination: u) { Label(T("Zustellung umleiten (Nachbar, Ablageort) …"), systemImage: "arrow.triangle.branch") }
                 }
+                if !kern.personen.isEmpty { ZuweisenMenue(kern: kern, sendung: sendung) }
+                if kern.archiv.enthaelt(sendung) {
+                    Button { kern.ausArchiv(sendung) } label: { Label(T("Zurück in die Liste"), systemImage: "arrow.uturn.backward") }
+                } else {
+                    Button { kern.insArchiv(sendung) } label: { Label(T("Ins Archiv"), systemImage: "archivebox") }
+                }
                 if PaketTracker.nummer(sendung.id) != nil {
-                    if !kern.personen.isEmpty {
-                        Menu {
-                            Button { Task { await kern.besitzerSetzen(sendung, "all") } } label: { besitzerLabel(T("Für alle"), sendung.besitzer == "all") }
-                            ForEach(kern.personen) { p in Button { Task { await kern.besitzerSetzen(sendung, p.id) } } label: { besitzerLabel(p.name, sendung.besitzer == p.id) } }
-                        } label: { Label(T("Für wen?"), systemImage: "person.crop.circle") }
-                    }
                     Button { Task { await kern.geschenkSetzen(sendung, !sendung.geschenk) } } label: {
                         Label(sendung.geschenk ? T("Kein Geschenk") : T("Als Geschenk markieren"), systemImage: "gift")
                     }

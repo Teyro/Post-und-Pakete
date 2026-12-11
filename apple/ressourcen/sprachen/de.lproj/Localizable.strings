@@ -45,6 +45,7 @@
 "Aktualisieren" = "Aktualisieren";
 "Alle" = "Alle";
 "Alle anzeigen …" = "Alle anzeigen …";
+"Allen" = "Allen";
 "Alles" = "Alles";
 "Allgemein" = "Allgemein";
 "Als Geschenk markieren" = "Als Geschenk markieren";
@@ -65,6 +66,9 @@
 "App öffnen → Einstellungen → „Widget verbinden“" = "App öffnen → Einstellungen → „Widget verbinden“";
 "App öffnen und einrichten" = "App öffnen und einrichten";
 "Apr" = "Apr";
+"Archiv" = "Archiv";
+"Archiv (%1)" = "Archiv (%1)";
+"Archiv ist leer" = "Archiv ist leer";
 "Art" = "Art";
 "Auch in Home Assistant eintragen" = "Auch in Home Assistant eintragen";
 "Aug" = "Aug";
@@ -171,6 +175,7 @@
 "Ich bin" = "Ich bin";
 "Ich verfolge jetzt %1." = "Ich verfolge jetzt %1.";
 "Im Access Point" = "Im Access Point";
+"Im Archiv." = "Im Archiv.";
 "Im Depot" = "Im Depot";
 "Im PaketShop" = "Im PaketShop";
 "Im Paketzentrum" = "Im Paketzentrum";
@@ -182,6 +187,7 @@
 "In Filiale/Packstation" = "In Filiale/Packstation";
 "in Zustellung" = "in Zustellung";
 "In Zustellung" = "In Zustellung";
+"Ins Archiv" = "Ins Archiv";
 "Integration „Briefankündigung“ (HACS)" = "Integration „Briefankündigung“ (HACS)";
 "Integration (HACS)" = "Integration (HACS)";
 "Jan" = "Jan";
@@ -213,11 +219,13 @@
 "Live von DHL" = "Live von DHL";
 "Live-Aktivität für Pakete, die heute kommen" = "Live-Aktivität für Pakete, die heute kommen";
 "Live-Aktivitäten sind aus – iPhone-Einstellungen → Post & Pakete → Live-Aktivitäten erlauben." = "Live-Aktivitäten sind aus – iPhone-Einstellungen → Post & Pakete → Live-Aktivitäten erlauben.";
+"Löschen" = "Löschen";
 "Mai" = "Mai";
 "Mär" = "Mär";
 "Mehr" = "Mehr";
 "Melden, wenn ein Paket seit 3 Tagen festhängt" = "Melden, wenn ein Paket seit 3 Tagen festhängt";
 "Mi" = "Mi";
+"Mir (%1)" = "Mir (%1)";
 "Mit eigener Auswahl und eigenem Zugang – startet bei neu signierten Apps (Signulous) evtl. nicht." = "Mit eigener Auswahl und eigenem Zugang – startet bei neu signierten Apps (Signulous) evtl. nicht.";
 "Mitteilungen bei neuem Stand" = "Mitteilungen bei neuem Stand";
 "Mo" = "Mo";
@@ -233,12 +241,14 @@
 "Nach Updates suchen …" = "Nach Updates suchen …";
 "Nachforschen" = "Nachforschen";
 "Name" = "Name";
+"Name, Absender, Nummer" = "Name, Absender, Nummer";
 "Name, z. B. „Neue Schuhe“ (optional)" = "Name, z. B. „Neue Schuhe“ (optional)";
 "Neu laden" = "Neu laden";
 "Neue Versionen werden geladen, geprüft und installiert; die App startet dann kurz neu." = "Neue Versionen werden geladen, geprüft und installiert; die App startet dann kurz neu.";
 "nicht erreichbar" = "nicht erreichbar";
 "Nichts gewählt" = "Nichts gewählt";
 "Niemand gewählt" = "Niemand gewählt";
+"Niemandem" = "Niemandem";
 "Noch %1 Tage abholen" = "Noch %1 Tage abholen";
 "Noch bis morgen abholen" = "Noch bis morgen abholen";
 "Noch etwas mehr als %1 Zustellstopps" = "Noch etwas mehr als %1 Zustellstopps";
@@ -334,6 +344,7 @@
 "und" = "und";
 "unerwartete Antwort (%1)" = "unerwartete Antwort (%1)";
 "Unerwartete Antwort von Home Assistant." = "Unerwartete Antwort von Home Assistant.";
+"Uns beiden" = "Uns beiden";
 "unterwegs" = "unterwegs";
 "Unterwegs" = "Unterwegs";
 "Unterwegs ohne Termin" = "Unterwegs ohne Termin";
@@ -375,6 +386,7 @@
 "Widget-Diagnose" = "Widget-Diagnose";
 "Widgets: Die Signatur (z. B. Signulous) erlaubt keine App-Gruppe. Das Widget lange drücken → „Widget bearbeiten“ → Home-Assistant-Adresse und Token eintragen; direkt verfolgte Sendungen zeigt es nach dem nächsten Öffnen der App." = "Widgets: Die Signatur (z. B. Signulous) erlaubt keine App-Gruppe. Das Widget lange drücken → „Widget bearbeiten“ → Home-Assistant-Adresse und Token eintragen; direkt verfolgte Sendungen zeigt es nach dem nächsten Öffnen der App.";
 "Wie auf dhl.de nach „PLZ eingeben“: Absender, Empfänger und die Orte im Verlauf. Die Postleitzahl geht nur an DHL." = "Wie auf dhl.de nach „PLZ eingeben“: Absender, Empfänger und die Orte im Verlauf. Die Postleitzahl geht nur an DHL.";
+"Wieder in der Liste." = "Wieder in der Liste.";
 "Willkommen bei Post & Pakete" = "Willkommen bei Post & Pakete";
 "Wird bei der Zustellung fällig." = "Wird bei der Zustellung fällig.";
 "Wird heute zugestellt" = "Wird heute zugestellt";
@@ -386,7 +398,8 @@
 "Zuerst Home Assistant eintragen." = "Zuerst Home Assistant eintragen.";
 "zugestellt" = "zugestellt";
 "Zugestellt" = "Zugestellt";
-"Zugestellte %1 Tage zeigen" = "Zugestellte %1 Tage zeigen";
+"Zugestellte nach %1 Tagen ins Archiv" = "Zugestellte nach %1 Tagen ins Archiv";
+"Zugestellte Pakete wandern nach %1 Tagen von selbst hierher. Von Hand: lange auf ein Paket drücken → „Ins Archiv“." = "Zugestellte Pakete wandern nach %1 Tagen von selbst hierher. Von Hand: lange auf ein Paket drücken → „Ins Archiv“.";
 "Zugestellte zeigen (Tage)" = "Zugestellte zeigen (Tage)";
 "Zugriff verweigert – bitte den Token prüfen." = "Zugriff verweigert – bitte den Token prüfen.";
 "Zuletzt: %1" = "Zuletzt: %1";
@@ -394,6 +407,9 @@
 "zur Abholung bereit" = "zur Abholung bereit";
 "Zur Abholung bereit" = "Zur Abholung bereit";
 "Zur Abholung bereit: %1." = "Zur Abholung bereit: %1.";
+"Zurück" = "Zurück";
+"Zurück in die Liste" = "Zurück in die Liste";
 "Zusteller unterwegs" = "Zusteller unterwegs";
 "Zustellung heute" = "Zustellung heute";
 "Zustellung umleiten (Nachbar, Ablageort) …" = "Zustellung umleiten (Nachbar, Ablageort) …";
+"Zuweisen" = "Zuweisen";

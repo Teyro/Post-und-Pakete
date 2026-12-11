@@ -59,7 +59,7 @@ struct EinstellungenAnsicht: View {
             Section {
                 Toggle(T("Mitteilungen bei neuem Stand"), isOn: $e.mitteilungen)
                     .onChange(of: e.mitteilungen) { _, an in if an { Task { await kern.mitteilungenErlauben() } } }
-                Stepper(T("Zugestellte %1 Tage zeigen", "\(e.tageZugestellt)"), value: $e.tageZugestellt, in: 1...60)
+                Stepper(T("Zugestellte nach %1 Tagen ins Archiv", "\(e.tageZugestellt)"), value: $e.tageZugestellt, in: 1...60)
                 #if os(iOS)
                 Toggle(T("Live-Aktivität für Pakete, die heute kommen"), isOn: $e.liveAktivitaet)
                 #endif

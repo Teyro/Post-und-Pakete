@@ -28,6 +28,11 @@ final class Kern {
     private(set) var daten: Uebersicht?
     /// Direkt verfolgte Sendungen, Notizen
     private(set) var direkt = DirektListe.laden()
+    /// Archiv: Zugestellte nach x Tagen und von Hand Weggelegte (auf dem Gerät)
+    private(set) var archiv = Archiv.laden()
+    /// Besitzer für Sendungen, die nicht aus dem Paket Tracker kommen (Sendungs-ID → person.… bzw. „all“) – nur auf diesem Gerät
+    private(set) var besitzerLokal: [String: String] = UserDefaults.standard.dictionary(forKey: "besitzerLokal") as? [String: String] ?? [:]
+    var archivOffen = false
     private(set) var laedt = false
     private(set) var fehler = ""
     /// Fehler der Anbieter beim letzten direkten Abruf (Anbieter → Text)
@@ -50,16 +55,24 @@ final class Kern {
     var ha: HomeAssistant { HomeAssistant(adresse: einstellungen.adresse, token: einstellungen.token, konto: einstellungen.konto) }
     var verfolgung: Verfolgung { Verfolgung(schluessel: einstellungen.schluessel) }
     /// Alle Sendungen: aus Home Assistant und direkt verfolgt (gleiche Nummer nur einmal)
-    var alle: [Sendung] { zusammenfuehren(ha: daten?.sendungen ?? [], direkt: direkt.sendungen) }
+    var alle: [Sendung] {
+        zusammenfuehren(ha: daten?.sendungen ?? [], direkt: direkt.sendungen).map { s in
+            guard s.besitzer.isEmpty, let b = besitzerLokal[s.id] else { return s }
+            var x = s; x.besitzer = b; return x
+        }
+    }
+    /// Was in der Liste steht: ohne Archiviertes
+    var ohneArchiv: [Sendung] { alle.filter { !archiv.enthaelt($0) } }
     /// Personen aus Home Assistant (Paket Tracker) für „Für wen?“
     var personen: [Person] { daten?.personen ?? [] }
     /// Mit „Nur meine“: Pakete anderer Personen ausblenden (für alle bzw. ohne Besitzer bleiben sichtbar)
     var sichtbar: [Sendung] {
         let ich = einstellungen.meinePerson
-        guard einstellungen.nurMeine, !ich.isEmpty else { return alle }
-        return alle.filter { $0.besitzer.isEmpty || $0.besitzer == "all" || $0.besitzer == ich }
+        guard einstellungen.nurMeine, !ich.isEmpty else { return ohneArchiv }
+        return ohneArchiv.filter { $0.besitzer.isEmpty || $0.besitzer == "all" || $0.besitzer == ich }
     }
-    var gruppen: Gruppen { Gruppen(sichtbar, tage: einstellungen.tageZugestellt) }
+    // Zugestellte bleiben stehen, bis sie (nach den eingestellten Tagen oder von Hand) ins Archiv wandern
+    var gruppen: Gruppen { Gruppen(sichtbar, tage: 3650) }
     /// Angekündigte Briefe (nur mit Home Assistant)
     /// Briefe – ohne Absender aus der Mail mit dem vom Umschlag erkannten
     var briefe: [Brief] {
@@ -140,6 +153,7 @@ final class Kern {
         if einstellungen.mitteilungen && !vorher.isEmpty { await melden(alt: vorher, neu: alle) }
         if einstellungen.mitteilungen && !ersterAbruf { await briefeMelden(neu: briefGruppen.heute.filter { !vorherBriefe.contains($0.id) }) }
         Umschlaege.aufraeumen(behalten: Set(briefe.map(\.id)))
+        if !vorschau { archivieren() }
         if einstellungen.rueckgabeErinnern && !vorschau { await rueckgabenErinnern() }
         if einstellungen.mitteilungen && !vorschau { await hinweiseMelden() }
         if !vorschau { await absenderErkennen() }
@@ -167,7 +181,7 @@ final class Kern {
     /// Stand für Widgets (App-Gruppe bzw. Ersatzweg) und Neuzeichnen
     func widgetsSchreiben() {
         var u = daten ?? Uebersicht()
-        u.sendungen = alle
+        u.sendungen = ohneArchiv
         u.geholt = Date()
         Ablage.schreiben(u)
         WidgetCenter.shared.reloadAllTimelines()
@@ -301,8 +315,40 @@ final class Kern {
     // MARK: Paket Tracker: Besitzer, Geschenk, Sendungsnummer einer Bestellung
 
     func besitzerSetzen(_ s: Sendung, _ person: String) async {
+        // nicht aus dem Paket Tracker (direkt verfolgt, Briefankündigung): nur auf diesem Gerät merken
+        guard PaketTracker.nummer(s.id) != nil, einstellungen.eingerichtet else {
+            besitzerLokal[s.id] = person.isEmpty ? nil : person
+            UserDefaults.standard.set(besitzerLokal, forKey: "besitzerLokal")
+            meldung = T("Gespeichert.")
+            widgetsSchreiben()
+            return
+        }
         let ha = ha
         _ = await aktion(erfolg: T("Gespeichert.")) { try await ha.besitzerSetzen(s.id, person: person) }
+    }
+
+    // MARK: Archiv
+
+    /// Zugestellte nach den eingestellten Tagen ins Archiv
+    func archivieren() {
+        var a = archiv
+        if a.automatisch(alle, tage: einstellungen.tageZugestellt) > 0 { archiv = a; a.speichern() }
+    }
+    func insArchiv(_ s: Sendung) {
+        var a = archiv; a.aufnehmen(s); archiv = a; a.speichern()
+        if auswahl == s.id { auswahl = nil }
+        meldung = T("Im Archiv.")
+        widgetsSchreiben()
+    }
+    /// Zurück in die Liste (steht wieder dort, solange die Quelle sie noch kennt – sonst nur im Archiv löschen)
+    func ausArchiv(_ s: Sendung) {
+        var a = archiv; a.zurueckholen(s); archiv = a; a.speichern()
+        meldung = T("Wieder in der Liste.")
+        widgetsSchreiben()
+    }
+    func archivLoeschen(_ s: Sendung) {
+        var a = archiv; a.entfernen(s); archiv = a; a.speichern()
+        if s.manuell && s.quelle == "direkt" { var l = direkt; l.sendungen.removeAll { $0.id == s.id }; direkt = l; l.speichern() }
     }
     func geschenkSetzen(_ s: Sendung, _ ja: Bool) async {
         let ha = ha

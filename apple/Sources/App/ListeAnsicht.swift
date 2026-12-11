@@ -29,6 +29,12 @@ struct Hauptansicht: View {
         .sheet(isPresented: $kern.hinzufuegenOffen) {
             HinzufuegenAnsicht(kern: kern)
         }
+        .sheet(isPresented: $kern.archivOffen) {
+            NavigationStack { ArchivAnsicht(kern: kern) }
+                #if os(macOS)
+                .frame(minWidth: 520, minHeight: 600)
+                #endif
+        }
         .sheet(isPresented: $kern.statistikOffen) {
             NavigationStack { StatistikAnsicht(kern: kern) }
                 #if os(macOS)
@@ -180,6 +186,7 @@ struct SendungsListe: View {
                         Toggle(isOn: $e.nurMeine) { Label(T("Nur meine Pakete"), systemImage: "person.crop.circle") }
                     }
                     Divider()
+                    Button { kern.archivOffen = true } label: { Label(kern.archiv.sendungen.isEmpty ? T("Archiv") : T("Archiv (%1)", "\(kern.archiv.sendungen.count)"), systemImage: "archivebox") }
                     Button { kern.statistikOffen = true } label: { Label(T("Statistik"), systemImage: "chart.bar.xaxis") }
                     #if os(macOS)
                     Button { Drucken.liste(kern) } label: { Label(T("Drucken …"), systemImage: "printer") }
@@ -256,9 +263,37 @@ struct SendungsListe: View {
         } else if !s.fertig {
             Button { Task { await kern.erledigt(s, true) } } label: { Label(T("Angekommen"), systemImage: "checkmark") }
         }
+        if !kern.personen.isEmpty {
+            ZuweisenMenue(kern: kern, sendung: s)
+        }
+        Button { kern.insArchiv(s) } label: { Label(T("Ins Archiv"), systemImage: "archivebox") }
         if s.manuell {
             Button(role: .destructive) { Task { await kern.entfernen(s) } } label: { Label(T("Entfernen"), systemImage: "trash") }
         }
+    }
+}
+
+/// „Wem gehört das Paket?“ – Personen aus Home Assistant, dazu „uns beiden“ (bei zwei Personen) bzw. „allen“
+struct ZuweisenMenue: View {
+    let kern: Kern
+    let sendung: Sendung
+    var body: some View {
+        let personen = kern.personen
+        Menu {
+            ForEach(personen) { p in
+                Button { Task { await kern.besitzerSetzen(sendung, p.id) } } label: { haken(p.id == kern.einstellungen.meinePerson ? T("Mir (%1)", p.name) : p.name, sendung.besitzer == p.id) }
+            }
+            Button { Task { await kern.besitzerSetzen(sendung, "all") } } label: { haken(personen.count == 2 ? T("Uns beiden") : T("Allen"), sendung.besitzer == "all") }
+            if !sendung.besitzer.isEmpty {
+                Divider()
+                Button { Task { await kern.besitzerSetzen(sendung, "") } } label: { Label(T("Niemandem"), systemImage: "xmark") }
+            }
+        } label: {
+            Label(T("Zuweisen"), systemImage: "person.2")
+        }
+    }
+    @ViewBuilder private func haken(_ text: String, _ an: Bool) -> some View {
+        if an { Label(text, systemImage: "checkmark") } else { Text(text) }
     }
 }
 
