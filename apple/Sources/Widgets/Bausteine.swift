@@ -84,8 +84,9 @@ func standFarbe(_ s: Sendung) -> Color {
 // MARK: Liquid Glass und Etappen je Dienst (2.7)
 
 extension Dienst {
-    /// Hausfarbe des Dienstes als SwiftUI-Farbe
-    static func farbe(_ d: String) -> Color { Color(farben(d).hintergrund) }
+    /// Farbe des Dienstes für Balken und Tönung: die Hausfarbe – bei sehr dunklen (GLS, UPS, Amazon) die Akzentfarbe,
+    /// sonst wäre der Balken im Dunkelmodus kaum zu sehen
+    static func farbe(_ d: String) -> Color { Color(["gls", "ups", "amazon"].contains(d) ? farben(d).schrift : farben(d).hintergrund) }
 }
 
 extension View {
