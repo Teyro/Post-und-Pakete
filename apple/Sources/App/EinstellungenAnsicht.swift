@@ -70,6 +70,7 @@ struct EinstellungenAnsicht: View {
                     Toggle(T("Melden, wenn ein Paket seit 3 Tagen festhängt"), isOn: $e.stocktHinweis)
                 }
                 Toggle(T("Geschenke nur als „🎁 Geschenk“ zeigen"), isOn: $e.geschenkeVerbergen)
+                Toggle(T("Etappen des Paketdienstes zeigen"), isOn: $e.etappenZeigen)
             } header: {
                 Text(T("Anzeige"))
             } footer: {

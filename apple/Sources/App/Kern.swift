@@ -543,6 +543,8 @@ final class Einstellungen {
     var morgenUeberblick: Bool { didSet { d.set(morgenUeberblick, forKey: "morgenUeberblick") } }
     var abholErinnern: Bool { didSet { d.set(abholErinnern, forKey: "abholErinnern") } }
     var stocktHinweis: Bool { didSet { d.set(stocktHinweis, forKey: "stocktHinweis") } }
+    /// Etappen des Paketdienstes in Liste und Detail zeigen (abschaltbar, wenn es mehr verwirrt als hilft)
+    var etappenZeigen: Bool { didSet { d.set(etappenZeigen, forKey: "etappenZeigen") } }
     var token: String {
         didSet {
             guard !vorschau else { return }
@@ -560,7 +562,7 @@ final class Einstellungen {
     init(vorschau: Bool) {
         self.vorschau = vorschau
         d.register(defaults: ["mitteilungen": true, "tageZugestellt": 14, "auchInHA": true, "direktModus": false, "liveAktivitaet": true, "rueckgabeErinnern": true, "autoUpdate": true,
-                                "geschenkeVerbergen": true, "nurMeine": false, "morgenUeberblick": true, "abholErinnern": true, "stocktHinweis": true])
+                                "geschenkeVerbergen": true, "nurMeine": false, "morgenUeberblick": true, "abholErinnern": true, "stocktHinweis": true, "etappenZeigen": true])
         adresse = vorschau ? "" : d.string(forKey: "adresse") ?? ""
         konto = vorschau ? "" : d.string(forKey: "konto") ?? ""
         mitteilungen = d.bool(forKey: "mitteilungen")
@@ -578,6 +580,7 @@ final class Einstellungen {
         morgenUeberblick = d.bool(forKey: "morgenUeberblick")
         abholErinnern = d.bool(forKey: "abholErinnern")
         stocktHinweis = d.bool(forKey: "stocktHinweis")
+        etappenZeigen = d.bool(forKey: "etappenZeigen")
         // bis 1.0 lag der Token auf dem iPhone in den Einstellungen
         let alt = d.string(forKey: "token") ?? ""
         token = vorschau ? "" : Schluesselbund.lesen(konto: "token") ?? alt

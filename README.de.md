@@ -21,6 +21,13 @@ Dienste, fragt auf Wunsch DHL und 17TRACK nach dem aktuellen Stand und hält all
 - **Siri & Kurzbefehle:** „Welche Pakete kommen heute mit Post & Pakete?“, „Sendung mit Post & Pakete verfolgen“
 - Deutsch und Englisch, hell und dunkel, Updates (Mac und Linux mit einem Klick)
 
+## Neu in 2.7
+- **Etappen je Paketdienst** statt eines unbeschrifteten Balkens: DHL „Im Paketzentrum“, Hermes „Bei Hermes“, DPD „Im Depot“,
+  UPS „Label erstellt“, Amazon „Versandt“ … – in der Liste kompakt („Im Paketzentrum · 2/4“), im Detail als Schritte mit
+  „Letzte Meldung vor 3 Tagen“ und Erklärung, wenn sich nichts tut. In den Einstellungen abschaltbar („Etappen des Paketdienstes zeigen“).
+- **Sendungsnummer** im Detail gruppiert wie beim Dienst (UPS „1Z 999 AA1 …“, DHL in Vierergruppen), antippen kopiert
+- **Liquid Glass**: Karten im Detail in der Farbe des Dienstes getönt (ab iOS/macOS 26), kompaktere Liste
+
 ## Neu in 2.6
 
 - **Zoll** am Paket („Zoll 12,40 € – bar bereithalten“) und als Mitteilung am Zustelltag

@@ -141,20 +141,16 @@ struct DetailAnsicht: View {
                 Spacer(minLength: 0)
             }
             TerminZeile(sendung: s)
-            VStack(alignment: .leading, spacing: 5) {
-                Fortschritt(sendung: s, hoehe: 6)
-                HStack {
-                    Text(T("angekündigt")); Spacer(); Text(T("unterwegs")); Spacer(); Text(T("in Zustellung")); Spacer(); Text(T("zugestellt"))
-                }
-                .font(.system(size: 10, weight: .medium))
-                .foregroundStyle(.secondary)
-            }
+            if kern.einstellungen.etappenZeigen && !s.ausgehend { EtappenAnsicht(sendung: s) }
             if !s.statusText.isEmpty {
                 Text(s.statusText).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
+            if !s.nummer.isEmpty {
+                NummerChip(sendung: s) { kern.meldung = T("Nummer kopiert") }
+            }
         }
         .padding(16)
-        .background(.background.secondary, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .glasKarte(Dienst.farbe(s.dienst), radius: 22)
     }
 
     /// Abholcode, oder ein Foto (z. B. QR-Code fürs Rücksendeetikett) bei Rücksendungen und zum Abholen
@@ -257,7 +253,7 @@ struct DetailAnsicht: View {
             }
         }
         .padding(16)
-        .background(.background.secondary, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .glasKarte(radius: 20)
     }
 
     /// Notiz und Foto (bleiben auf diesem Gerät)
@@ -312,7 +308,7 @@ struct DetailAnsicht: View {
         .textSelection(.enabled)
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.background.secondary, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .glasKarte(radius: 20)
     }
 
     private func zeile(_ a: String, _ b: String) -> some View {

@@ -330,10 +330,10 @@ struct SendungsZeile: View {
     var mitKonto = false
 
     var body: some View {
-        HStack(spacing: 12) {
-            DienstLogo(dienst: sendung.dienst, groesse: 44)
+        HStack(spacing: 11) {
+            DienstLogo(dienst: sendung.dienst, groesse: 38)
                 .opacity(sendung.fertig ? 0.6 : 1)
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 5) {
                     if sendung.ruecksendung { Etikett(text: T("Rücksendung"), farbe: .purple) }
                     else if sendung.ausgehend { Etikett(text: T("Ausgehend"), farbe: .purple) }
@@ -342,10 +342,10 @@ struct SendungsZeile: View {
                         .lineLimit(1)
                 }
                 Text(Texte.zeile(sendung, mitKonto: mitKonto))
-                    .font(.subheadline)
+                    .font(.footnote)
                     .foregroundStyle(standFarbe(sendung))
                     .lineLimit(1)
-                if !sendung.fertig { Fortschritt(sendung: sendung, hoehe: 4).frame(maxWidth: 180) }
+                if !sendung.fertig && Kern.shared.einstellungen.etappenZeigen { EtappenLeiste(sendung: sendung).frame(maxWidth: 230, alignment: .leading) }
                 if !sendung.notiz.isEmpty {
                     Label(sendung.notiz + (sendung.notizVon.isEmpty ? "" : " · " + sendung.notizVon), systemImage: "note.text")
                         .font(.caption).foregroundStyle(.secondary).lineLimit(1)
