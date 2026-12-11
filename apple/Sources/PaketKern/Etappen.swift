@@ -31,8 +31,11 @@ public enum Etappen {
         let n = nummer.replacingOccurrences(of: " ", with: "").uppercased()
         guard n.count > 6 else { return nummer }
         if dienst == "ups", n.hasPrefix("1Z"), n.count == 18 {
+            // „1Z 999 AA1 01 2345 6784“ – Schritt für Schritt (sonst braucht der Compiler zu lange)
             let t = Array(n)
-            return [String(t[0..<2]), String(t[2..<5]), String(t[5..<8]), String(t[8..<10]), String(t[10..<14]), String(t[14..<18])].joined(separator: " ")
+            var teile: [String] = []
+            for (von, bis) in [(0, 2), (2, 5), (5, 8), (8, 10), (10, 14), (14, 18)] { teile.append(String(t[von..<bis])) }
+            return teile.joined(separator: " ")
         }
         if n.hasPrefix("TBA") { return "TBA " + gruppen(String(n.dropFirst(3))) }
         guard n.allSatisfy({ $0.isNumber || $0.isLetter }) else { return nummer }
