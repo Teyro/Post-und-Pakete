@@ -21,6 +21,21 @@ Dienste, fragt auf Wunsch DHL und 17TRACK nach dem aktuellen Stand und hält all
 - **Siri & Kurzbefehle:** „Welche Pakete kommen heute mit Post & Pakete?“, „Sendung mit Post & Pakete verfolgen“
 - Deutsch und Englisch, hell und dunkel, Updates (Mac und Linux mit einem Klick)
 
+## Neu in 3.0
+- **Archiv für Pakete und Briefe:** wischen (iPhone/iPad), Kontextmenü oder **⌃⌘A** (Mac), auch für mehrere auf einmal
+  (iPhone/iPad: „…“ → „Auswählen“; Mac: ⌘/⇧-Klick). Zugestelltes wandert nach einstellbarer Frist (Standard 7 Tage) von selbst hinein – abschaltbar.
+- **Archiv-Ansicht** mit Suche und Filter nach Absender, Paketdienst/Briefen und Zeitraum, dazu „Wiederherstellen“.
+- **Archiviertes wird nicht mehr abgefragt** (spart Kontingent bei 17TRACK, Ship24, DHL) und meldet sich nicht mehr – in der App und in
+  Home Assistant. Der Archivstand gilt auf allen Geräten (über Home Assistant, Integration [Briefankündigung](https://github.com/Teyro/Briefankuendigung-HA) ab 1.11).
+  Zugestellte Pakete aus dem Paket Tracker werden beim Archivieren dort auf „erhalten“ gesetzt.
+- **Weniger „Absender unbekannt“:** Texterkennung auf dem Gerät (Apple Vision, Deutsch – kein Bild geht an Dritte) wertet jetzt die Lage auf dem Umschlag aus:
+  Absenderzeile über dem Empfängerfeld, Rücksendeadresse, Frankiervermerk, Logo-Text. Die **eigene Adresse** (eigene PLZ, gelernt oder aus den Einstellungen) gilt nie als Absender.
+- **Lernende Absenderliste:** Ein Tipp auf „Absender unbekannt“ bzw. „vermutlich: …“ öffnet das schnelle Zuordnen; die App merkt sich Stichwörter,
+  PLZ und Postfach als Regel und erkennt künftige Briefe selbst. Die Regeln gelten über Home Assistant auf allen Geräten (nur Text, keine Bilder).
+- **Kategorie und Vertrauen:** Behörde, Bank, Versicherung, Gesundheit, Telekommunikation, Energie, Werbung – mit „92 % sicher“; unter 70 % steht „vermutlich: …“.
+  Vorbelegt sind Finanzamt, Krankenkassen, Banken, Versicherungen, Behörden, Telekommunikation und einige Großempfänger-PLZ.
+- **Werbung** (Infopost, Dialogpost, Werbewörter) wird gekennzeichnet – abschaltbar.
+
 ## Neu in 2.8
 - **Archiv**: zugestellte Pakete wandern nach einstellbaren Tagen von selbst hinein (Einstellungen → „Zugestellte nach … Tagen ins Archiv“),
   von Hand per langem Drücken → „Ins Archiv“. Im Archiv: nach Monat, Suche, „Zurück in die Liste“, Löschen; die Statistik zählt Archiviertes mit.

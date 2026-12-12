@@ -62,19 +62,23 @@ public enum AbsenderErkennung {
     }
 
     #if canImport(Vision)
-    /// Text auf dem Umschlagbild erkennen (auf dem Gerät, ohne Internet) und daraus den Absender lesen – blockiert, also im Hintergrund aufrufen
-    public static func ausBild(_ daten: Data) -> String? {
-        guard let quelle = CGImageSourceCreateWithData(daten as CFData, nil), let bild = CGImageSourceCreateImageAtIndex(quelle, 0, nil) else { return nil }
+    /// Text auf dem Umschlagbild erkennen (auf dem Gerät mit Vision, Deutsch, ohne Internet) – Zeilen mit Lage, y von oben.
+    /// Blockiert, also im Hintergrund aufrufen. Das Bild verlässt das Gerät nicht.
+    public static func zeilen(ausBild daten: Data) -> [TextZeile] {
+        guard let quelle = CGImageSourceCreateWithData(daten as CFData, nil), let bild = CGImageSourceCreateImageAtIndex(quelle, 0, nil) else { return [] }
         let anfrage = VNRecognizeTextRequest()
         anfrage.recognitionLevel = .accurate
         anfrage.recognitionLanguages = ["de-DE", "en-US"]
         anfrage.usesLanguageCorrection = true
-        guard (try? VNImageRequestHandler(cgImage: bild).perform([anfrage])) != nil else { return nil }
-        // oben zuerst (Vision zählt y von unten), in einer Zeile von links nach rechts
-        let zeilen = (anfrage.results ?? [])
-            .sorted { abs($0.boundingBox.midY - $1.boundingBox.midY) > 0.01 ? $0.boundingBox.midY > $1.boundingBox.midY : $0.boundingBox.minX < $1.boundingBox.minX }
-            .compactMap { $0.topCandidates(1).first?.string }
-        return absender(zeilen)
+        guard (try? VNImageRequestHandler(cgImage: bild).perform([anfrage])) != nil else { return [] }
+        return (anfrage.results ?? []).compactMap { r in
+            guard let t = r.topCandidates(1).first?.string else { return nil }
+            let k = r.boundingBox
+            return TextZeile(t, x: Double(k.minX), y: Double(1 - k.maxY), breite: Double(k.width), hoehe: Double(k.height))
+        }
     }
+
+    /// Nur der Name (bis 2.x)
+    public static func ausBild(_ daten: Data) -> String? { erkennen(zeilen(ausBild: daten))?.name }
     #endif
 }

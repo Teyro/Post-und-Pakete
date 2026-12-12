@@ -15,8 +15,21 @@ struct BriefDetail: View {
                     .frame(maxWidth: .infinity)
                     .shadow(color: .black.opacity(0.12), radius: 8, y: 3)
                 VStack(alignment: .leading, spacing: 6) {
-                    if brief.wichtig { Etikett(text: T("Wichtig"), farbe: .red) }
-                    Text(brief.titel).font(.title2.weight(.bold))
+                    HStack(spacing: 6) {
+                        if brief.wichtig { Etikett(text: T("Wichtig"), farbe: .red) }
+                        if kern.istWerbung(brief) { Etikett(text: T("Werbung"), farbe: .gray) }
+                    }
+                    // unbekannt oder „vermutlich …“: Antippen öffnet das schnelle Zuordnen
+                    Menu { AbsenderZuordnenInhalt(kern: kern, brief: brief) } label: {
+                        HStack(spacing: 6) {
+                            Text(kern.briefTitel(brief)).font(.title2.weight(.bold)).italic(brief.absender.isEmpty)
+                            Image(systemName: "chevron.down.circle").font(.body).foregroundStyle(.secondary)
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    .menuIndicator(.hidden)
+                    .fixedSize()
+                    if let k = kern.briefKategorie(brief) { KategorieZeile(kern: kern, brief: brief, kategorie: k).font(.callout) }
                     Text(Texte.brief(brief, mitKonto: kern.mehrereKonten))
                         .font(.headline)
                         .foregroundStyle(brief.heute() && !brief.erledigt ? Color.accentColor : .secondary)
@@ -55,13 +68,20 @@ struct BriefDetail: View {
             .frame(maxWidth: 680, alignment: .leading)
             .frame(maxWidth: .infinity)
         }
-        .navigationTitle(brief.titel)
+        .navigationTitle(kern.briefTitel(brief))
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
         .toolbar {
             ToolbarItem {
-                ShareLink(item: T("Brief von %1, angekündigt %2", brief.titel, Texte.tag(brief.datum))) {
+                if kern.archiv.enthaelt(brief) {
+                    Button { kern.ausArchiv(.brief(brief)) } label: { Label(T("Zurück in die Liste"), systemImage: "arrow.uturn.backward") }
+                } else {
+                    Button { kern.insArchiv(brief) } label: { Label(T("Ins Archiv"), systemImage: "archivebox") }
+                }
+            }
+            ToolbarItem {
+                ShareLink(item: T("Brief von %1, angekündigt %2", kern.briefTitel(brief), Texte.tag(brief.datum))) {
                     Label(T("Teilen"), systemImage: "square.and.arrow.up")
                 }
             }
@@ -71,6 +91,6 @@ struct BriefDetail: View {
 
     private func erinnern(_ tage: Int) {
         let n = kern.notiz(brief.id)
-        Task { await kern.erinnern(titel: T("Brief von %1", brief.titel), notiz: n.isEmpty ? T("Angekündigt %1", Texte.tag(brief.datum)) : n, in: tage) }
+        Task { await kern.erinnern(titel: T("Brief von %1", kern.briefTitel(brief)), notiz: n.isEmpty ? T("Angekündigt %1", Texte.tag(brief.datum)) : n, in: tage) }
     }
 }

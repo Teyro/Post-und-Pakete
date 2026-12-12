@@ -35,6 +35,14 @@ struct PaketboteMac: App {
             CommandGroup(replacing: .printItem) {
                 Button(T("Drucken …")) { Drucken.liste(kern) }.keyboardShortcut("p")
             }
+            CommandGroup(after: .pasteboard) {
+                Divider()
+                Button(T("Ins Archiv")) { kern.insArchiv(kern.gewaehlt) }
+                    .keyboardShortcut("a", modifiers: [.command, .control])
+                    .disabled(kern.gewaehlt.isEmpty)
+                Button(T("Archiv zeigen")) { kern.archivOffen = true }
+                    .keyboardShortcut("a", modifiers: [.command, .shift])
+            }
             CommandGroup(after: .sidebar) {
                 Button(T("Statistik")) { kern.statistikOffen = true }.keyboardShortcut("s", modifiers: [.command, .option])
             }

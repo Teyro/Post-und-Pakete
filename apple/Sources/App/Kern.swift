@@ -33,6 +33,19 @@ final class Kern {
     /// Besitzer für Sendungen, die nicht aus dem Paket Tracker kommen (Sendungs-ID → person.… bzw. „all“) – nur auf diesem Gerät
     private(set) var besitzerLokal: [String: String] = UserDefaults.standard.dictionary(forKey: "besitzerLokal") as? [String: String] ?? [:]
     var archivOffen = false
+    /// Mehrfachauswahl (Mac: ⌘/⇧-Klick; iPhone/iPad: „Auswählen“)
+    var mehrfach: Set<String> = []
+    var auswahlModus = false
+    /// Neuer Absender für diesen Brief (Blatt mit Name und Kategorie)
+    var absenderNeu: Brief?
+    /// Brief-ID → Ergebnis der Absender-Erkennung (nur auf dem Gerät)
+    private(set) var erkennungen: [String: AbsenderErgebnis] = [:]
+    /// Erkannte Zeilen je Brief (für neue Regeln noch einmal auswerten) und gesehene Empfänger-PLZ (eigene PLZ lernen)
+    @ObservationIgnored private var zeilen: [String: [TextZeile]] = [:]
+    @ObservationIgnored private var plzZaehler: [String: Int] = [:]
+    /// Gelernte Absender-Regeln (über Home Assistant mit den anderen Geräten abgeglichen; gelöschte bleiben als „gelöscht“)
+    private(set) var regeln: [AbsenderRegel] = Speicher.lesen("regeln.json") ?? []
+    var aktiveRegeln: [AbsenderRegel] { regeln.filter { !$0.geloescht } }
     private(set) var laedt = false
     private(set) var fehler = ""
     /// Fehler der Anbieter beim letzten direkten Abruf (Anbieter → Text)
@@ -75,17 +88,49 @@ final class Kern {
     var gruppen: Gruppen { Gruppen(sichtbar, tage: 3650) }
     /// Angekündigte Briefe (nur mit Home Assistant)
     /// Briefe – ohne Absender aus der Mail mit dem vom Umschlag erkannten
-    var briefe: [Brief] {
-        let erkannt = erkannteAbsender
+    var alleBriefe: [Brief] {
+        let erkannt = erkannteAbsender, e = erkennungen
         return (daten?.briefe ?? []).map { b in
-            guard b.absender.isEmpty, let a = erkannt[b.id] else { return b }
-            var x = b; x.absender = a; return x
+            var x = b
+            if let r = e[b.id], r.quelle == "hand" || (b.absender.isEmpty && r.sicher) { x.absender = r.name }
+            else if b.absender.isEmpty, let a = erkannt[b.id] { x.absender = a }
+            return x
         }
     }
+    /// Briefe in der Liste: ohne Archivierte
+    var briefe: [Brief] { alleBriefe.filter { !archiv.enthaelt($0) } }
+    /// Titel mit „vermutlich: …“, wenn die Erkennung unsicher ist
+    func briefTitel(_ b: Brief) -> String {
+        if !b.absender.isEmpty { return b.absender }
+        if let e = erkennungen[b.id], !e.name.isEmpty { return T("vermutlich: %1", e.name) }
+        if einstellungen.werbungKennzeichnen && erkennungen[b.id]?.werbung == true { return T("Werbung") }
+        return b.titel
+    }
+    /// Kategorie (aus der Erkennung, sonst aus dem Absender)
+    func briefKategorie(_ b: Brief) -> BriefKategorie? {
+        if let e = erkennungen[b.id], !e.name.isEmpty || e.werbung { return e.werbung && einstellungen.werbungKennzeichnen && e.kategorie == .sonstiges ? .werbung : e.kategorie }
+        return BriefKategorie.aus(b.absender)
+    }
+    func istWerbung(_ b: Brief) -> Bool { einstellungen.werbungKennzeichnen && erkennungen[b.id]?.werbung == true }
+    /// Für „Absender zuordnen“: gelernte und schon gesehene Absender
+    var bekannteAbsender: [String] {
+        var namen: [String] = []
+        for n in aktiveRegeln.map(\.name) + alleBriefe.map(\.absender) + archiv.briefe.map(\.absender)
+        where !n.isEmpty && !namen.contains(where: { $0.caseInsensitiveCompare(n) == .orderedSame }) { namen.append(n) }
+        return Array(namen.prefix(12))
+    }
+    /// Eigene PLZ: aus den Einstellungen und gelernt (≥ 3 Briefe mit dieser PLZ im Empfängerfeld)
+    var eigenePLZ: Set<String> {
+        var p = Set(plzZaehler.filter { $0.value >= 3 }.map(\.key))
+        if einstellungen.plz.count == 5 { p.insert(einstellungen.plz) }
+        return p
+    }
+    /// Gewählt: mehrere oder die eine
+    var gewaehlt: Set<String> { auswahlModus || mehrfach.count > 1 ? mehrfach : Set([auswahl].compactMap { $0 }) }
     /// Brief-ID → vom Umschlagbild gelesener Absender (auf dem Gerät gemerkt)
     private(set) var erkannteAbsender: [String: String] = UserDefaults.standard.dictionary(forKey: "erkannteAbsender") as? [String: String] ?? [:]
     var briefGruppen: BriefGruppen { BriefGruppen(briefe) }
-    func brief(_ id: String?) -> Brief? { briefe.first { $0.id == id } }
+    func brief(_ id: String?) -> Brief? { alleBriefe.first { $0.id == id } ?? archiv.briefe.first { $0.id == id } }
     var mehrereKonten: Bool { daten?.mehrereKonten ?? false }
     /// Ist überhaupt etwas eingerichtet (Home Assistant oder direkt verfolgen)?
     var bereit: Bool { einstellungen.eingerichtet || !direkt.sendungen.isEmpty || einstellungen.direktModus }
@@ -112,6 +157,7 @@ final class Kern {
             direkt = d
         } else {
             daten = Ablage.lesen()
+            if let e: ErkennungsSpeicher = Speicher.lesen("erkennung.json") { erkennungen = e.ergebnisse; zeilen = e.zeilen; plzZaehler = e.plz }
         }
     }
 
@@ -134,26 +180,27 @@ final class Kern {
         } else {
             fehler = ""
         }
+        if !vorschau { await ablageAbgleichen() }
         if !vorschau {
             // Kopie abfragen, danach in den dann aktuellen Stand übernehmen (Hinzufügen/Entfernen während des Abrufs geht nicht verloren)
             var liste = direkt
             let vorherIds = Set(liste.sendungen.map(\.id))
             // Sendungen aus Home Assistant ohne Verlauf selbst mitverfolgen (z. B. DHL ohne Schlüssel in Home Assistant)
-            for s in (daten?.sendungen ?? []).prefix(30) where s.ereignisse.isEmpty && !s.fertig && !s.nummer.isEmpty
+            for s in (daten?.sendungen ?? []).prefix(30) where s.ereignisse.isEmpty && !s.fertig && !s.nummer.isEmpty && !archiv.enthaelt(s)
                 && !liste.sendungen.contains(where: { $0.nummer == s.nummer.uppercased() }) && !verfolgung.moeglich(s.dienst).isEmpty {
                 liste.hinzufuegen(nummer: s.nummer, dienst: s.dienst, name: s.name.isEmpty ? s.absender : s.name, ruecksendung: s.ruecksendung)
             }
             if !liste.sendungen.isEmpty {
-                _ = await liste.aktualisieren(verfolgung)
+                let ohne = Set(liste.sendungen.filter { archiv.enthaelt($0) }.map(\.id))
+                _ = await liste.aktualisieren(verfolgung, ohne: ohne)
             }
             direkt = direkt.mitStaenden(von: liste, vorher: vorherIds)
             direkt.speichern()
             await abgleichen()
         }
-        if einstellungen.mitteilungen && !vorher.isEmpty { await melden(alt: vorher, neu: alle) }
+        if einstellungen.mitteilungen && !vorher.isEmpty { await melden(alt: vorher, neu: ohneArchiv) }
         if einstellungen.mitteilungen && !ersterAbruf { await briefeMelden(neu: briefGruppen.heute.filter { !vorherBriefe.contains($0.id) }) }
-        Umschlaege.aufraeumen(behalten: Set(briefe.map(\.id)))
-        if !vorschau { archivieren() }
+        Umschlaege.aufraeumen(behalten: Set(alleBriefe.map(\.id)).union(archiv.briefe.map(\.id)))
         if einstellungen.rueckgabeErinnern && !vorschau { await rueckgabenErinnern() }
         if einstellungen.mitteilungen && !vorschau { await hinweiseMelden() }
         if !vorschau { await absenderErkennen() }
@@ -182,6 +229,7 @@ final class Kern {
     func widgetsSchreiben() {
         var u = daten ?? Uebersicht()
         u.sendungen = ohneArchiv
+        u.briefe = briefe
         u.geholt = Date()
         Ablage.schreiben(u)
         WidgetCenter.shared.reloadAllTimelines()
@@ -327,29 +375,161 @@ final class Kern {
         _ = await aktion(erfolg: T("Gespeichert.")) { try await ha.besitzerSetzen(s.id, person: person) }
     }
 
-    // MARK: Archiv
+    // MARK: Archiv (Pakete und Briefe; Stand über Home Assistant auf allen Geräten)
 
-    /// Zugestellte nach den eingestellten Tagen ins Archiv
+    /// Abgleich mit Home Assistant (ab Integration 1.11): erst übernehmen, dann automatisch archivieren, dann Neues schicken
+    private func ablageAbgleichen() async {
+        guard einstellungen.eingerichtet else { archivieren(); return }
+        let ha = ha
+        guard let server = try? await ha.ablage() else { archivieren(); return } // ältere Integration: nur auf diesem Gerät
+        var a = archiv
+        _ = a.abgleichen(mit: server.archiv)
+        archiv = a
+        let (r, sendenR) = RegelAbgleich.abgleichen(lokal: regeln, server: server.regeln)
+        if r != regeln { regeln = r; Speicher.schreiben(r, "regeln.json") }
+        archivieren()
+        let sendenA = archiv.staende.filter { id, st in (server.archiv[id]?.zeit ?? .distantPast) < st.zeit }
+        if !sendenA.isEmpty || !sendenR.isEmpty { _ = try? await ha.ablageSenden(archiv: sendenA, regeln: sendenR) }
+    }
+
+    /// Zugestellte Pakete und Briefe nach den eingestellten Tagen ins Archiv (abschaltbar); auf anderen Geräten Archiviertes nachziehen
     func archivieren() {
         var a = archiv
-        if a.automatisch(alle, tage: einstellungen.tageZugestellt) > 0 { archiv = a; a.speichern() }
+        let vorher = a
+        if einstellungen.autoArchiv && !vorschau {
+            let neu = a.automatisch(alle, briefe: alleBriefe, tage: einstellungen.tageZugestellt)
+            if neu > 0 { paketTrackerErhalten(alle.filter { a.enthaelt($0) && !vorher.enthaelt($0) }) }
+        }
+        a.nachziehen(alle, briefe: alleBriefe)
+        if a != vorher { archiv = a; a.speichern() }
     }
-    func insArchiv(_ s: Sendung) {
-        var a = archiv; a.aufnehmen(s); archiv = a; a.speichern()
-        if auswahl == s.id { auswahl = nil }
-        meldung = T("Im Archiv.")
+
+    /// Paket Tracker fragt selbst ab: Zugestellte beim Archivieren dort auf „erhalten“ setzen (dann fragt er nicht mehr)
+    private func paketTrackerErhalten(_ liste: [Sendung]) {
+        let ziel = liste.filter { PaketTracker.nummer($0.id) != nil && $0.stand == "zugestellt" && !$0.erledigt }
+        guard !ziel.isEmpty, einstellungen.eingerichtet, !vorschau else { return }
+        let ha = ha
+        Task { for s in ziel { try? await ha.erledigt(s.id, true) } }
+    }
+
+    /// Stände sofort an Home Assistant (klappt es nicht, holt es der nächste Abgleich nach)
+    private func ablageSenden(_ ids: [String], regeln neueRegeln: [AbsenderRegel] = []) {
+        guard einstellungen.eingerichtet, !vorschau else { return }
+        let st = archiv.staende.filter { ids.contains($0.key) }, ha = ha
+        Task { _ = try? await ha.ablageSenden(archiv: st, regeln: neueRegeln) }
+    }
+
+    /// Ins Archiv: Pakete und Briefe (IDs aus Liste, Mehrfachauswahl oder Tastenkürzel)
+    func insArchiv(_ ids: Set<String>) {
+        guard !ids.isEmpty else { return }
+        var a = archiv
+        var pakete: [Sendung] = []
+        for id in ids {
+            if let s = sendung(id) { a.aufnehmen(s); pakete.append(s) }
+            else if let b = alleBriefe.first(where: { $0.id == id }) { a.aufnehmen(b) }
+        }
+        archiv = a; a.speichern()
+        if let w = auswahl, ids.contains(w) { auswahl = nil }
+        mehrfach = []; auswahlModus = false
+        paketTrackerErhalten(pakete)
+        ablageSenden(Array(ids))
+        meldung = ids.count == 1 ? T("Im Archiv.") : T("%1 im Archiv.", "\(ids.count)")
         widgetsSchreiben()
     }
+    func insArchiv(_ s: Sendung) { insArchiv([s.id]) }
+    func insArchiv(_ b: Brief) { insArchiv([b.id]) }
+
     /// Zurück in die Liste (steht wieder dort, solange die Quelle sie noch kennt – sonst nur im Archiv löschen)
-    func ausArchiv(_ s: Sendung) {
-        var a = archiv; a.zurueckholen(s); archiv = a; a.speichern()
+    func ausArchiv(_ e: Abgelegt) {
+        var a = archiv
+        switch e {
+        case .sendung(let s): a.zurueckholen(s)
+        case .brief(let b): a.zurueckholen(b)
+        }
+        archiv = a; a.speichern()
+        ablageSenden([e.id])
         meldung = T("Wieder in der Liste.")
         widgetsSchreiben()
     }
-    func archivLoeschen(_ s: Sendung) {
-        var a = archiv; a.entfernen(s); archiv = a; a.speichern()
-        if s.manuell && s.quelle == "direkt" { var l = direkt; l.sendungen.removeAll { $0.id == s.id }; direkt = l; l.speichern() }
+    func ausArchiv(_ s: Sendung) { ausArchiv(.sendung(s)) }
+    func archivLoeschen(_ e: Abgelegt) {
+        var a = archiv
+        switch e {
+        case .sendung(let s):
+            a.entfernen(s)
+            if s.manuell && s.quelle == "direkt" { var l = direkt; l.sendungen.removeAll { $0.id == s.id }; direkt = l; l.speichern() }
+        case .brief(let b): a.entfernen(b)
+        }
+        archiv = a; a.speichern()
     }
+    func archivLoeschen(_ s: Sendung) { archivLoeschen(.sendung(s)) }
+
+    // MARK: Absender von Briefen
+
+    /// Von Hand zuordnen: gilt sofort, wird als Regel gelernt (Wörter, PLZ, Postfach) und über Home Assistant geteilt
+    func absenderZuordnen(_ b: Brief, name: String, kategorie: BriefKategorie) async {
+        let n = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !n.isEmpty else { return }
+        let alt = erkennungen[b.id]
+        erkennungen[b.id] = AbsenderErgebnis(name: n, kategorie: kategorie, vertrauen: 1, werbung: alt?.werbung ?? false, quelle: "hand",
+                                             merkmale: alt?.merkmale ?? BriefMerkmale(), vorschlaege: alt?.vorschlaege ?? [])
+        var regel = AbsenderRegel.lernen(name: n, kategorie: kategorie, merkmale: alt?.merkmale)
+        var liste = regeln
+        if let i = liste.firstIndex(where: { !$0.geloescht && $0.name.caseInsensitiveCompare(n) == .orderedSame }) {
+            let v = liste[i]
+            regel.id = v.id
+            regel.woerter = Array(Self.vereint(v.woerter, regel.woerter).prefix(8))
+            regel.plz = Array(Self.vereint(v.plz, regel.plz).prefix(4))
+            regel.postfach = Array(Self.vereint(v.postfach, regel.postfach).prefix(4))
+            liste[i] = regel
+        } else {
+            liste.insert(regel, at: 0)
+        }
+        regeln = liste
+        Speicher.schreiben(liste, "regeln.json")
+        if archiv.enthaelt(b) { var a = archiv; var x = b; x.absender = n; a.kopieren(x); archiv = a; a.speichern() }
+        let neuSicher = neuBewerten()
+        erkennungSpeichern()
+        meldung = T("Zugeordnet – ähnliche Briefe erkennt die App ab jetzt selbst.")
+        widgetsSchreiben()
+        guard einstellungen.eingerichtet, !vorschau else { return }
+        let ha = ha
+        _ = try? await ha.ablageSenden(archiv: [:], regeln: [regel])
+        for (id, name) in [(b.id, n)] + neuSicher { try? await ha.briefAbsender(id, name) }
+    }
+
+    private static func vereint(_ a: [String], _ b: [String]) -> [String] { a + b.filter { !a.contains($0) } }
+
+    /// Gelernte Regel löschen (auch auf den anderen Geräten)
+    func regelLoeschen(_ r: AbsenderRegel) {
+        guard let i = regeln.firstIndex(where: { $0.id == r.id }) else { return }
+        var weg = regeln[i]; weg.geloescht = true; weg.zeit = Date()
+        regeln[i] = weg
+        Speicher.schreiben(regeln, "regeln.json")
+        let ha = ha
+        if einstellungen.eingerichtet && !vorschau { Task { _ = try? await ha.ablageSenden(archiv: [:], regeln: [weg]) } }
+    }
+
+    /// Nach einer neuen Regel: gespeicherte Zeilen der übrigen Briefe noch einmal auswerten. Rückgabe: jetzt sicher erkannte (ID, Name)
+    @discardableResult
+    private func neuBewerten() -> [(String, String)] {
+        var neu: [(String, String)] = []
+        let r = aktiveRegeln, plz = eigenePLZ
+        for (id, z) in zeilen where erkennungen[id]?.quelle != "hand" {
+            guard let e = AbsenderErkennung.erkennen(z, regeln: r, eigenePLZ: plz) else { continue }
+            if e.sicher && erkennungen[id]?.sicher != true && daten?.briefe.first(where: { $0.id == id })?.absender.isEmpty == true { neu.append((id, e.name)) }
+            erkennungen[id] = e
+        }
+        return neu
+    }
+
+    private func erkennungSpeichern() {
+        let ids = Set((daten?.briefe ?? []).map(\.id)).union(archiv.briefe.prefix(200).map(\.id))
+        erkennungen = erkennungen.filter { ids.contains($0.key) }
+        zeilen = zeilen.filter { ids.contains($0.key) }
+        Speicher.schreiben(ErkennungsSpeicher(ergebnisse: erkennungen, zeilen: zeilen, plz: plzZaehler), "erkennung.json")
+    }
+
     func geschenkSetzen(_ s: Sendung, _ ja: Bool) async {
         let ha = ha
         _ = await aktion { try await ha.geschenkSetzen(s.id, ja) }
@@ -445,7 +625,7 @@ final class Kern {
         let d = UserDefaults.standard
         var erledigt = Set(d.stringArray(forKey: "rueckgabeErinnert") ?? [])
         let erstesMal = d.object(forKey: "rueckgabeErinnert") == nil
-        for s in alle where s.stand == "zugestellt" && Date().timeIntervalSince(s.datum) < 3 * 86400 && !erledigt.contains(s.id) {
+        for s in ohneArchiv where s.stand == "zugestellt" && Date().timeIntervalSince(s.datum) < 3 * 86400 && !erledigt.contains(s.id) {
             guard let bis = s.rueckgabeBis, bis > Date() else { continue }
             erledigt.insert(s.id)
             // beim ersten Start nicht für alle alten Pakete auf einmal
@@ -492,26 +672,28 @@ final class Kern {
         d.set(Array(gemeldet.suffix(300)), forKey: "hinweiseGemeldet")
     }
 
-    /// Absender unbekannt, aber Umschlagbild da: Text auf dem Gerät erkennen (je Brief einmal, höchstens 8 je Durchgang)
+    /// Umschlagbild da: Text auf dem Gerät erkennen (Vision, Deutsch – kein Bild verlässt das Gerät), Absender, Kategorie, Werbung.
+    /// Je Brief einmal, höchstens 8 je Durchgang; sicher Erkanntes geht als Name an Home Assistant (für Widgets und andere Geräte)
     private func absenderErkennen() async {
         #if canImport(Vision)
         let d = UserDefaults.standard
-        var versucht = Set(d.stringArray(forKey: "absenderVersucht") ?? [])
-        let offen = (daten?.briefe ?? []).filter { $0.bild && $0.absender.isEmpty && !versucht.contains($0.id) }.prefix(8)
+        var versucht = Set(d.stringArray(forKey: "absenderVersucht3") ?? [])
+        let offen = (daten?.briefe ?? []).filter { $0.bild && !versucht.contains($0.id) && erkennungen[$0.id] == nil }.prefix(8)
         guard !offen.isEmpty else { return }
         let ha = ha
-        var neu = erkannteAbsender
         for b in offen {
             versucht.insert(b.id)
             guard let bild = await Umschlaege.laden(b.id, ha: ha) else { continue }
-            guard let name = await Task.detached(priority: .utility, operation: { AbsenderErkennung.ausBild(bild) }).value else { continue }
-            neu[b.id] = name
-            // in Home Assistant eintragen, damit ihn Linux, Widgets und „wichtig“ auch sehen (ältere Integration: nur hier)
-            try? await ha.briefAbsender(b.id, name)
+            let z = await Task.detached(priority: .utility, operation: { AbsenderErkennung.zeilen(ausBild: bild) }).value
+            guard !z.isEmpty else { continue }
+            zeilen[b.id] = z
+            guard let e = AbsenderErkennung.erkennen(z, regeln: aktiveRegeln, eigenePLZ: eigenePLZ) else { continue }
+            if let p = e.empfaengerPLZ { plzZaehler[p, default: 0] += 1 }
+            erkennungen[b.id] = e
+            if b.absender.isEmpty && e.sicher { try? await ha.briefAbsender(b.id, e.name) }
         }
-        erkannteAbsender = neu.filter { id in daten?.briefe.contains { $0.id == id.key } ?? false }
-        d.set(erkannteAbsender, forKey: "erkannteAbsender")
-        d.set(Array(versucht.suffix(500)), forKey: "absenderVersucht")
+        erkennungSpeichern()
+        d.set(Array(versucht.suffix(500)), forKey: "absenderVersucht3")
         widgetsSchreiben()
         #endif
     }
@@ -591,6 +773,10 @@ final class Einstellungen {
     var stocktHinweis: Bool { didSet { d.set(stocktHinweis, forKey: "stocktHinweis") } }
     /// Etappen des Paketdienstes in Liste und Detail zeigen (abschaltbar, wenn es mehr verwirrt als hilft)
     var etappenZeigen: Bool { didSet { d.set(etappenZeigen, forKey: "etappenZeigen") } }
+    /// Zugestelltes nach [tageZugestellt] Tagen von selbst archivieren
+    var autoArchiv: Bool { didSet { d.set(autoArchiv, forKey: "autoArchiv") } }
+    /// Briefe mit „Infopost“/„Dialogpost“ und Werbewörtern als Werbung kennzeichnen
+    var werbungKennzeichnen: Bool { didSet { d.set(werbungKennzeichnen, forKey: "werbungKennzeichnen") } }
     var token: String {
         didSet {
             guard !vorschau else { return }
@@ -607,7 +793,7 @@ final class Einstellungen {
 
     init(vorschau: Bool) {
         self.vorschau = vorschau
-        d.register(defaults: ["mitteilungen": true, "tageZugestellt": 14, "auchInHA": true, "direktModus": false, "liveAktivitaet": true, "rueckgabeErinnern": true, "autoUpdate": true,
+        d.register(defaults: ["mitteilungen": true, "tageZugestellt": 7, "autoArchiv": true, "werbungKennzeichnen": true, "auchInHA": true, "direktModus": false, "liveAktivitaet": true, "rueckgabeErinnern": true, "autoUpdate": true,
                                 "geschenkeVerbergen": true, "nurMeine": false, "morgenUeberblick": true, "abholErinnern": true, "stocktHinweis": true, "etappenZeigen": true])
         adresse = vorschau ? "" : d.string(forKey: "adresse") ?? ""
         konto = vorschau ? "" : d.string(forKey: "konto") ?? ""
@@ -627,6 +813,8 @@ final class Einstellungen {
         abholErinnern = d.bool(forKey: "abholErinnern")
         stocktHinweis = d.bool(forKey: "stocktHinweis")
         etappenZeigen = d.bool(forKey: "etappenZeigen")
+        autoArchiv = d.bool(forKey: "autoArchiv")
+        werbungKennzeichnen = d.bool(forKey: "werbungKennzeichnen")
         // bis 1.0 lag der Token auf dem iPhone in den Einstellungen
         let alt = d.string(forKey: "token") ?? ""
         token = vorschau ? "" : Schluesselbund.lesen(konto: "token") ?? alt
@@ -666,5 +854,25 @@ enum Schluesselbund {
             #endif
             SecItemAdd(neu as CFDictionary, nil)
         }
+    }
+}
+
+/// Was die Erkennung auf dem Gerät behält (Ordner der App, nicht in der Cloud)
+struct ErkennungsSpeicher: Codable {
+    var ergebnisse: [String: AbsenderErgebnis]
+    var zeilen: [String: [TextZeile]]
+    var plz: [String: Int]
+}
+
+/// Kleine JSON-Dateien im Ordner der App
+enum Speicher {
+    static func lesen<T: Decodable>(_ name: String) -> T? {
+        let dec = JSONDecoder(); dec.dateDecodingStrategy = .secondsSince1970
+        return (try? Data(contentsOf: DirektListe.ordner.appendingPathComponent(name))).flatMap { try? dec.decode(T.self, from: $0) }
+    }
+    static func schreiben<T: Encodable>(_ wert: T, _ name: String) {
+        let enc = JSONEncoder(); enc.dateEncodingStrategy = .secondsSince1970
+        try? FileManager.default.createDirectory(at: DirektListe.ordner, withIntermediateDirectories: true)
+        try? enc.encode(wert).write(to: DirektListe.ordner.appendingPathComponent(name), options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
     }
 }

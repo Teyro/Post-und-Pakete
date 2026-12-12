@@ -98,6 +98,17 @@ public struct HomeAssistant: Sendable {
         _ = try await anfrage("/api/briefankuendigung/brief/absender", methode: "POST", koerper: ["id": id, "absender": absender], zeit: 10)
     }
 
+    /// Archivstand und gelernte Absender-Regeln aller Geräte (ab Integration 1.11; ältere: 404)
+    public func ablage() async throws -> AblageStand {
+        AblageStand.aus(JSON.lesen(try await anfrage("/api/briefankuendigung/ablage", zeit: 10)))
+    }
+
+    /// Geänderte Archivstände und Regeln schicken; zurück kommt der Gesamtstand
+    public func ablageSenden(archiv: [String: ArchivStand], regeln: [AbsenderRegel]) async throws -> AblageStand {
+        let k: [String: Any] = ["archiv": archiv.mapValues(\.json), "regeln": Dictionary(regeln.map { ($0.id, $0.json) }, uniquingKeysWith: { a, _ in a })]
+        return AblageStand.aus(JSON.lesen(try await anfrage("/api/briefankuendigung/ablage", methode: "POST", koerper: k, zeit: 10)))
+    }
+
     public func entfernen(_ id: String) async throws {
         if let n = PaketTracker.nummer(id) { try await paketTrackerDienst("remove_parcel", ["number": n]); return }
         _ = try await anfrage("/api/briefankuendigung/sendung/entfernen", methode: "POST", koerper: ["id": id])
@@ -140,6 +151,18 @@ public struct HomeAssistant: Sendable {
         let k = konto.isEmpty ? "" : "?konto=" + (konto.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? "")
         do { _ = try await anfrage("/api/briefankuendigung/abrufen" + k, methode: "POST", koerper: [:]) }
         catch let f as HAFehler where pt && f.status == 404 { /* nur Paket Tracker, keine Briefankündigung */ }
+    }
+}
+
+/// Antwort von /api/briefankuendigung/ablage
+public struct AblageStand: Sendable, Equatable {
+    public var archiv: [String: ArchivStand] = [:]
+    public var regeln: [String: AbsenderRegel] = [:]
+    public init(archiv: [String: ArchivStand] = [:], regeln: [String: AbsenderRegel] = [:]) { self.archiv = archiv; self.regeln = regeln }
+
+    public static func aus(_ j: JSON?) -> AblageStand {
+        AblageStand(archiv: (j?["archiv"]?.objekt ?? [:]).compactMapValues(ArchivStand.aus),
+                    regeln: Dictionary(uniqueKeysWithValues: (j?["regeln"]?.objekt ?? [:]).compactMap { k, v in AbsenderRegel.aus(id: k, v).map { (k, $0) } }))
     }
 }
 

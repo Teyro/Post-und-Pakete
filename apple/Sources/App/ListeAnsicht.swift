@@ -18,7 +18,9 @@ struct Hauptansicht: View {
                 .navigationSplitViewColumnWidth(min: 300, ideal: 340)
                 #endif
         } detail: {
-            if let s = kern.sendung(kern.auswahl) {
+            if kern.mehrfach.count > 1 {
+                MehrfachAnsicht(kern: kern)
+            } else if let s = kern.sendung(kern.auswahl) {
                 DetailAnsicht(kern: kern, sendung: s)
             } else if let b = kern.brief(kern.auswahl) {
                 BriefDetail(kern: kern, brief: b)
@@ -39,6 +41,12 @@ struct Hauptansicht: View {
             NavigationStack { StatistikAnsicht(kern: kern) }
                 #if os(macOS)
                 .frame(minWidth: 560, minHeight: 600)
+                #endif
+        }
+        .sheet(item: $kern.absenderNeu) { b in
+            NavigationStack { AbsenderNeuAnsicht(kern: kern, brief: b) }
+                #if os(macOS)
+                .frame(minWidth: 420, minHeight: 300)
                 #endif
         }
         .sheet(isPresented: $kern.einstellungenOffen) {
@@ -92,7 +100,7 @@ struct SendungsListe: View {
         // Unterwegs nach Liefertag gegliedert (früheste zuerst), ohne Termin am Ende
         let nachTag = Dictionary(grouping: g.unterwegs.filter { !$0.erwartet.isEmpty }, by: \.erwartet)
         let ohneTermin = g.unterwegs.filter { $0.erwartet.isEmpty }
-        List(selection: $kern.auswahl) {
+        liste {
             if kern.einstellungen.eingerichtet {
                 Picker(T("Zeigen"), selection: $e.bereich) {
                     Text(T("Alles")).tag("alle")
@@ -144,11 +152,6 @@ struct SendungsListe: View {
                 }
             }
         }
-        #if os(iOS)
-        .listStyle(.insetGrouped)
-        #else
-        .listStyle(.sidebar)
-        #endif
         .overlay {
             if kern.bereit && (kern.daten != nil || !kern.einstellungen.eingerichtet) && leer {
                 ContentUnavailableView {
@@ -172,6 +175,27 @@ struct SendungsListe: View {
             return true
         }
         .toolbar {
+            #if os(iOS)
+            if kern.auswahlModus {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(T("Fertig")) { kern.auswahlModus = false; kern.mehrfach = [] }
+                }
+                ToolbarItem(placement: .bottomBar) {
+                    Button { kern.insArchiv(kern.mehrfach) } label: {
+                        Label(kern.mehrfach.isEmpty ? T("Ins Archiv") : T("%1 ins Archiv", "\(kern.mehrfach.count)"), systemImage: "archivebox")
+                            .labelStyle(.titleAndIcon)
+                    }
+                    .disabled(kern.mehrfach.isEmpty)
+                    .keyboardShortcut("a", modifiers: [.command, .control])
+                }
+            } else if kern.auswahl != nil {
+                // iPad mit Tastatur: ⌃⌘A wie auf dem Mac
+                ToolbarItem(placement: .secondaryAction) {
+                    Button { kern.insArchiv(kern.gewaehlt) } label: { Label(T("Ins Archiv"), systemImage: "archivebox") }
+                        .keyboardShortcut("a", modifiers: [.command, .control])
+                }
+            }
+            #endif
             ToolbarItem(placement: .primaryAction) {
                 Button { kern.hinzufuegenOffen = true } label: { Label(T("Sendung hinzufügen"), systemImage: "plus") }
                     .keyboardShortcut("n")
@@ -185,8 +209,14 @@ struct SendungsListe: View {
                     if !kern.personen.isEmpty && !kern.einstellungen.meinePerson.isEmpty {
                         Toggle(isOn: $e.nurMeine) { Label(T("Nur meine Pakete"), systemImage: "person.crop.circle") }
                     }
+                    #if os(iOS)
+                    Button { kern.auswahl = nil; kern.mehrfach = []; kern.auswahlModus = true } label: { Label(T("Auswählen"), systemImage: "checkmark.circle") }
+                    #endif
                     Divider()
-                    Button { kern.archivOffen = true } label: { Label(kern.archiv.sendungen.isEmpty ? T("Archiv") : T("Archiv (%1)", "\(kern.archiv.sendungen.count)"), systemImage: "archivebox") }
+                    Button { kern.archivOffen = true } label: {
+                        let n = kern.archiv.sendungen.count + kern.archiv.briefe.count
+                        Label(n == 0 ? T("Archiv") : T("Archiv (%1)", "\(n)"), systemImage: "archivebox")
+                    }
                     Button { kern.statistikOffen = true } label: { Label(T("Statistik"), systemImage: "chart.bar.xaxis") }
                     #if os(macOS)
                     Button { Drucken.liste(kern) } label: { Label(T("Drucken …"), systemImage: "printer") }
@@ -204,6 +234,29 @@ struct SendungsListe: View {
         } message: {
             Text(T("Leer lassen, um wieder den Absender zu zeigen."))
         }
+    }
+
+    /// iPhone/iPad: normal eine Auswahl (öffnet), im Auswahlmodus mehrere; Mac: ⌘/⇧-Klick wählt mehrere
+    @ViewBuilder
+    private func liste<Inhalt: View>(@ViewBuilder _ inhalt: () -> Inhalt) -> some View {
+        #if os(iOS)
+        if kern.auswahlModus {
+            List(selection: $kern.mehrfach, content: inhalt)
+                .listStyle(.insetGrouped)
+                .environment(\.editMode, .constant(.active))
+        } else {
+            List(selection: $kern.auswahl, content: inhalt)
+                .listStyle(.insetGrouped)
+        }
+        #else
+        List(selection: Binding<Set<String>>(
+            get: { kern.mehrfach.count > 1 ? kern.mehrfach : Set([kern.auswahl].compactMap { $0 }) },
+            set: { neu in
+                kern.mehrfach = neu
+                if neu.count <= 1 { kern.auswahl = neu.first }
+            }), content: inhalt)
+            .listStyle(.sidebar)
+        #endif
     }
 
     /// "2026-11-07" → „Morgen · Samstag, 7. November“ / „Samstag, 7. November“ / „Überfällig“
@@ -225,9 +278,12 @@ struct SendungsListe: View {
                 Button { Task { await kern.briefErledigt(b, !b.erledigt) } } label: {
                     b.erledigt ? Label(T("Doch nicht angekommen"), systemImage: "arrow.uturn.backward") : Label(T("Angekommen"), systemImage: "checkmark")
                 }
-                Button { Task { await kern.erinnern(titel: T("Brief von %1", b.titel), notiz: "", in: 1) } } label: { Label(T("Morgen erinnern"), systemImage: "bell") }
+                AbsenderZuordnenMenue(kern: kern, brief: b)
+                Button { Task { await kern.erinnern(titel: T("Brief von %1", kern.briefTitel(b)), notiz: "", in: 1) } } label: { Label(T("Morgen erinnern"), systemImage: "bell") }
+                Button { kern.insArchiv(b) } label: { Label(T("Ins Archiv"), systemImage: "archivebox") }
             }
             .swipeActions(edge: .trailing) {
+                Button { kern.insArchiv(b) } label: { Label(T("Archiv"), systemImage: "archivebox") }.tint(.indigo)
                 Button { Task { await kern.briefErledigt(b, !b.erledigt) } } label: {
                     b.erledigt ? Label(T("Doch nicht"), systemImage: "arrow.uturn.backward") : Label(T("Angekommen"), systemImage: "checkmark")
                 }.tint(.green)
@@ -239,6 +295,7 @@ struct SendungsListe: View {
             .tag(s.id)
             .contextMenu { aktionen(s) }
             .swipeActions(edge: .trailing) {
+                Button { kern.insArchiv(s) } label: { Label(T("Archiv"), systemImage: "archivebox") }.tint(.indigo)
                 if s.manuell {
                     Button(role: .destructive) { Task { await kern.entfernen(s) } } label: { Label(T("Entfernen"), systemImage: "trash") }
                 }
@@ -311,7 +368,23 @@ struct BriefZeile: View {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 5) {
                     if brief.wichtig && !brief.erledigt { Etikett(text: T("Wichtig"), farbe: .red) }
-                    Text(brief.titel).font(.body.weight(.semibold)).lineLimit(1)
+                    if kern.istWerbung(brief) { Etikett(text: T("Werbung"), farbe: .gray) }
+                    if brief.absender.isEmpty {
+                        // unbekannt bzw. „vermutlich …“: antippen öffnet das schnelle Zuordnen
+                        #if os(iOS)
+                        Menu { AbsenderZuordnenInhalt(kern: kern, brief: brief) } label: {
+                            Text(kern.briefTitel(brief)).font(.body.weight(.semibold)).italic().lineLimit(1)
+                        }
+                        .foregroundStyle(.primary)
+                        #else
+                        Text(kern.briefTitel(brief)).font(.body.weight(.semibold)).italic().lineLimit(1)
+                        #endif
+                    } else {
+                        Text(brief.titel).font(.body.weight(.semibold)).lineLimit(1)
+                    }
+                }
+                if let k = kern.briefKategorie(brief), k != .sonstiges || kern.erkennungen[brief.id] != nil {
+                    KategorieZeile(kern: kern, brief: brief, kategorie: k).font(.caption)
                 }
                 Text(Texte.brief(brief, mitKonto: mitKonto))
                     .font(.subheadline)

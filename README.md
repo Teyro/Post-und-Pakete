@@ -21,6 +21,14 @@ mails, optionally asks DHL and 17TRACK for the live status, and keeps all your d
 - **Siri & Shortcuts:** “Which parcels arrive today with Post & Pakete?”, “Track a shipment with Post & Pakete”
 - German and English, light and dark, updates (one click on Mac and Linux)
 
+## New in 3.0
+- **Archive for parcels and letters:** swipe (iPhone/iPad), context menu or **⌃⌘A** (Mac), also for several at once. Delivered items move there
+  automatically after a set number of days (default 7, can be turned off). Search and filter by sender, carrier and period, plus “Restore”.
+- Archived items are **no longer tracked** (saves 17TRACK/Ship24/DHL quota) and send no notifications; the archive is shared across devices via
+  Home Assistant (integration 1.11 or later).
+- **Fewer unknown letter senders:** on-device text recognition (Apple Vision, no image leaves the device) now uses the layout of the envelope,
+  never takes your own address as sender, learns rules when you assign a sender, sets a category with a confidence (“probably: …” below 70 %) and marks advertising.
+
 ## New in 2.6
 
 - **Customs** on the parcel (“Customs €12.40 – have cash ready”) and as a notification on delivery day

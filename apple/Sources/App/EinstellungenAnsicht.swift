@@ -40,9 +40,33 @@ struct EinstellungenAnsicht: View {
                         if n != neu { e.plz = n }
                     }
             } header: {
-                Text(T("DHL mit Postleitzahl"))
+                Text(T("Eigene Postleitzahl"))
             } footer: {
-                Text(T("Wie auf dhl.de nach „PLZ eingeben“: Absender, Empfänger und die Orte im Verlauf. Die Postleitzahl geht nur an DHL."))
+                Text(T("Für DHL wie auf dhl.de nach „PLZ eingeben“: Absender, Empfänger und die Orte im Verlauf (die Postleitzahl geht nur an DHL). Außerdem erkennt die App damit deine Adresse auf Briefumschlägen – sie gilt nie als Absender."))
+            }
+
+            Section {
+                Toggle(T("Zugestelltes automatisch archivieren"), isOn: $e.autoArchiv)
+                if e.autoArchiv {
+                    Stepper(T("Nach %1 Tagen", "\(e.tageZugestellt)"), value: $e.tageZugestellt, in: 1...60)
+                }
+            } header: {
+                Text(T("Archiv"))
+            } footer: {
+                Text(T("Archivierte Pakete und Briefe werden nicht mehr abgefragt und melden sich nicht mehr. Der Archivstand gilt über Home Assistant auf allen Geräten (Integration ab 1.11)."))
+            }
+
+            if e.eingerichtet {
+                Section {
+                    Toggle(T("Werbung kennzeichnen"), isOn: $e.werbungKennzeichnen)
+                    NavigationLink { RegelnAnsicht(kern: kern) } label: {
+                        LabeledContent(T("Gelernte Absender"), value: "\(kern.aktiveRegeln.count)")
+                    }
+                } header: {
+                    Text(T("Absender von Briefen"))
+                } footer: {
+                    Text(T("Den Text auf dem Umschlag liest die App auf dem Gerät (Apple Vision) – kein Bild geht an Dritte. Unsichere Treffer stehen als „vermutlich: …“ da; antippen zum Zuordnen."))
+                }
             }
 
             DirektEinstellungen(kern: kern)
@@ -59,7 +83,6 @@ struct EinstellungenAnsicht: View {
             Section {
                 Toggle(T("Mitteilungen bei neuem Stand"), isOn: $e.mitteilungen)
                     .onChange(of: e.mitteilungen) { _, an in if an { Task { await kern.mitteilungenErlauben() } } }
-                Stepper(T("Zugestellte nach %1 Tagen ins Archiv", "\(e.tageZugestellt)"), value: $e.tageZugestellt, in: 1...60)
                 #if os(iOS)
                 Toggle(T("Live-Aktivität für Pakete, die heute kommen"), isOn: $e.liveAktivitaet)
                 #endif

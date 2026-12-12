@@ -62,9 +62,10 @@ public struct DirektListe: Codable, Equatable, Sendable {
     }
 
     /// Offene Sendungen bei den Anbietern abfragen; gibt die geänderten (alt, neu) zurück
-    public mutating func aktualisieren(_ v: Verfolgung, jetzt: Date = Date()) async -> [(alt: Sendung, neu: Sendung)] {
+    /// ohne: archivierte IDs – werden nicht mehr abgefragt (spart Kontingent bei 17TRACK & Co.)
+    public mutating func aktualisieren(_ v: Verfolgung, ohne: Set<String> = [], jetzt: Date = Date()) async -> [(alt: Sendung, neu: Sendung)] {
         var aenderungen: [(alt: Sendung, neu: Sendung)] = []
-        let offen = sendungen.indices.filter { !sendungen[$0].fertig || jetzt.timeIntervalSince(sendungen[$0].datum) < 3600 }
+        let offen = sendungen.indices.filter { (!sendungen[$0].fertig || jetzt.timeIntervalSince(sendungen[$0].datum) < 3600) && !ohne.contains(sendungen[$0].id) }
         // höchstens 4 gleichzeitig – eine langsame Anbieterkette hält die anderen nicht mehr auf
         var spuren: [Int: Spur] = [:]
         let alle = sendungen
