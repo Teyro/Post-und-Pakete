@@ -18,7 +18,7 @@ final class KernTests: XCTestCase {
              "ereignisse": [["zeit": "2026-10-20T18:00:00+02:00", "text": "Im Verteilzentrum", "ort": "Ketzin"]]],
             ["id": "p2", "datum": ms(jetzt), "art": "paket", "absender": "Zalando", "dienst": "dpd", "stand": "heute", "konto": "e1"],
             ["id": "p3", "datum": ms(jetzt), "art": "paket", "absender": "Kindle", "name": "Geschenk Oma", "dienst": "amazon", "erwartet": "2026-10-22",
-             "kundenkonto": "Johanna", "manuell": true, "konto": "e1"],
+             "kundenkonto": "Sam", "manuell": true, "konto": "e1"],
             ["id": "p4", "datum": ms(jetzt), "art": "paket", "absender": "Alt", "stand": "zugestellt", "konto": "e1"],
             ["id": "p5", "datum": ms(jetzt), "art": "paket", "absender": "Kaffee", "stand": "abholbereit", "dienst": "gls", "konto": "e1",
              "abholcode": "482913", "abholort": "Packstation 123", "abholadresse": "Hachmannplatz 16, 20099 Hamburg", "abholfrist": "2026-10-28"],
@@ -46,7 +46,7 @@ final class KernTests: XCTestCase {
     func testTexte() {
         let u = beispiel()
         XCTAssertEqual(Texte.stand(u.sendungen[0], jetzt: jetzt, kalender: kal), "voraussichtlich Fr 23.10., 10:00–13:00")
-        XCTAssertEqual(Texte.zeile(u.sendungen[2], jetzt: jetzt, kalender: kal), "kommt morgen · Johanna")
+        XCTAssertEqual(Texte.zeile(u.sendungen[2], jetzt: jetzt, kalender: kal), "kommt morgen · Sam")
         XCTAssertEqual(Texte.stand(u.sendungen[4], jetzt: jetzt, kalender: kal), "zur Abholung bereit")
         XCTAssertEqual(Texte.titel(Gruppen(u.sendungen, jetzt: jetzt, kalender: kal).aktiv), "4 Pakete unterwegs")
         let satz = Texte.heuteSatz(Gruppen(u.sendungen, jetzt: jetzt, kalender: kal))
@@ -68,7 +68,7 @@ final class KernTests: XCTestCase {
         XCTAssertEqual(Texte.mitteilung(alt: u.sendungen[0], neu: neu)?.titel, "📦 Kommt heute")
         XCTAssertNil(Texte.mitteilung(alt: neu, neu: neu))
         XCTAssertEqual(u.nur(konto: "e1").sendungen.count, 5)
-        XCTAssertEqual(u.nur(konto: "johanna").sendungen.count, 0)
+        XCTAssertEqual(u.nur(konto: "sam").sendungen.count, 0)
         XCTAssertEqual(Texte.adresse("homeassistant.local:8123/"), "http://homeassistant.local:8123")
     }
 

@@ -66,7 +66,7 @@ const POST = {
         { zeit: zeit(28), text: 'Die Sendung wurde an Hermes übergeben.', ort: 'Haldensleben' },
       ] }),
     paket({ id: '2'.repeat(20), datum: jetzt - 20 * 3600e3, absender: 'Kindle Paperwhite (16 GB)', sendung: 'TBA301234567890', dienst: 'amazon', erwartet: tag(1),
-      kundenkonto: 'Johanna' }),
+      kundenkonto: 'Sam' }),
     paket({ id: '4'.repeat(20), datum: jetzt - 8 * 3600e3, absender: 'Fahrradladen Nord', sendung: '1Z999AA10123456784', dienst: 'ups', erwartet: tag(4), manuell: true,
       ereignisse: [{ zeit: zeit(8), text: 'Auftrag verarbeitet: bereit für UPS', ort: 'Köln' }] }),
     paket({ id: '5'.repeat(20), datum: jetzt - 30 * 3600e3, absender: 'Manufactum', sendung: '73012345678', dienst: 'gls', problem: true,

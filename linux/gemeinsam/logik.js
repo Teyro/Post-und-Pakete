@@ -413,7 +413,7 @@ function tagText(ms, jetzt) {
     return t(TAGE[d.getDay()]) + " " + d.getDate() + "." + (d.getMonth() + 1) + ".";
 }
 
-/** „angekündigt heute · Johanna“ bzw. „angekommen“ */
+/** „angekündigt heute · Sam“ bzw. „angekommen“ */
 function briefZeile(b, jetzt, mitKonto) {
     var teile = [b.erledigt ? t("angekommen") : t("angekündigt %1", tagText(b.datum, jetzt))];
     if (mitKonto && b.kontoName) teile.push(b.kontoName);
