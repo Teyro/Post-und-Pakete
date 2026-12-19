@@ -51,6 +51,7 @@ struct EinstellungenAnsicht: View {
                     Button(T("Jetzt holen")) { Task { await kern.amazonJetzt() } }.disabled(kern.laedt)
                     Button(T("Abmelden"), role: .destructive) { Task { await AmazonKonto.abmelden(); e.amazon = false } }
                 } else {
+                    if !kern.amazonStand.isEmpty { Text(kern.amazonStand).font(.caption).foregroundStyle(.secondary) }
                     // im vorhandenen NavigationStack öffnen statt als zweites Blatt über dem Einstellungs-Blatt
                     NavigationLink(T("Bei Amazon anmelden")) {
                         AmazonAnmeldung { e.amazon = true; Task { await kern.amazonJetzt() } }

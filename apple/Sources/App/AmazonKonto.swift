@@ -117,6 +117,8 @@ struct AmazonAnmeldung: View {
     var body: some View {
         // erst zurück, dann melden – nicht mitten im Rückruf der Web-Ansicht die Ansicht abbauen
         AmazonWeb(fertig: { DispatchQueue.main.async { schliessen(); fertig() } })
+            .onAppear { Kern.shared.amazonAnmeldungOffen = true }
+            .onDisappear { Kern.shared.amazonAnmeldungOffen = false }
             .navigationTitle(T("Bei Amazon anmelden"))
             // falls die Erkennung nicht anspringt: von Hand fertig melden (der nächste Abruf zeigt, ob es geklappt hat)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button(T("Fertig")) { schliessen(); fertig() } } }
@@ -153,6 +155,8 @@ private final class Beobachter: NSObject, WKNavigationDelegate {
 
     func ansicht() -> WKWebView {
         let w = WKWebView(frame: .zero, configuration: WKWebViewConfiguration())
+        // derselbe Browser wie beim Abfragen – sonst hält Amazon die Anmeldung für ein anderes Gerät
+        w.customUserAgent = AmazonKonto.desktop
         w.navigationDelegate = self
         w.load(URLRequest(url: AmazonKonto.bestellungen))
         return w

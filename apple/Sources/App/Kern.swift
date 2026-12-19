@@ -56,6 +56,9 @@ final class Kern {
     /// Amazon-Konto: letzter Stand („Zuletzt geholt 10:44“ oder Fehler) und wann zuletzt nachgesehen
     private(set) var amazonStand = ""
     @ObservationIgnored private var amazonZeit = Date.distantPast
+    /// Die Anmeldeseite ist offen: dann nicht im Hintergrund abfragen – jede Abfrage ohne Anmeldung startet bei Amazon eine
+    /// neue Anmeldung und macht den gerade geschickten Zwei-Schritt-Code ungültig
+    @ObservationIgnored var amazonAnmeldungOffen = false
     /// Kurze Meldung (z. B. „Hinzugefügt“ oder ein Fehler bei einer Aktion)
     var meldung = ""
     /// Gewählte Sendung (Liste → Detail; auch aus Widgets und Mitteilungen)
@@ -214,7 +217,7 @@ final class Kern {
 
     /// Bestellungen aus dem Amazon-Konto (höchstens alle 10 Minuten; [sofort] nach der Anmeldung oder „Jetzt holen“)
     private func amazonHolen(in liste: inout DirektListe, sofort: Bool = false) async {
-        guard einstellungen.amazon, sofort || Date().timeIntervalSince(amazonZeit) > 600 else { return }
+        guard einstellungen.amazon, !amazonAnmeldungOffen, sofort || Date().timeIntervalSince(amazonZeit) > 600 else { return }
         #if os(iOS)
         // im Hintergrund (Abruf per Hintergrundaufgabe) laden Web-Ansichten nicht zuverlässig
         guard UIApplication.shared.applicationState == .active else { return }
@@ -225,7 +228,10 @@ final class Kern {
             let ohne = archiv.nummern.union(liste.sendungen.filter { archiv.enthaelt($0) }.map(\.nummer))
             Amazon.uebernehmen(l, in: &liste, ohne: ohne)
             amazonStand = T("Zuletzt geholt: %1", Date().formatted(date: .omitted, time: .shortened))
-        case .abgemeldet: amazonStand = T("Abgemeldet – bitte neu anmelden.")
+        case .abgemeldet:
+            // nicht weiter im Hintergrund an der Anmeldeseite rütteln – erst wieder nach einer neuen Anmeldung
+            einstellungen.amazon = false
+            amazonStand = T("Abgemeldet – bitte neu anmelden.")
         case .fehler: amazonStand = T("Amazon war nicht erreichbar.")
         }
     }
