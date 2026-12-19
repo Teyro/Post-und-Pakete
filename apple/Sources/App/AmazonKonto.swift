@@ -27,7 +27,9 @@ final class AmazonKonto: NSObject, WKNavigationDelegate {
         guard await laden(w, Self.bestellungen) else { return .fehler }
         // Amazon leitet manchmal erst per Skript zur Anmeldung weiter – kurz warten, dann prüfen
         try? await Task.sleep(nanoseconds: 1_500_000_000)
-        if Self.istAnmeldung(w.url) || (try? await w.evaluateJavaScript(Self.angemeldetSkript)) as? Bool != true { return .abgemeldet }
+        if Self.istAnmeldung(w.url) { return .abgemeldet }
+        let angemeldet = (try? await w.evaluateJavaScript(Self.angemeldetSkript)) as? Bool
+        if angemeldet != true { return .abgemeldet }
         guard let text = try? await w.callAsyncJavaScript(Self.listeSkript, arguments: [:], contentWorld: .defaultClient) as? String,
               var liste = try? JSONDecoder().decode([Amazon.Lieferung].self, from: Data(text.utf8)) else { return .fehler }
         // Sendungsverfolgung nur für offene Lieferungen (höchstens 6 – jede Seite dauert ein paar Sekunden)
