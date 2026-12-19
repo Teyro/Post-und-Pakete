@@ -271,6 +271,7 @@ public struct Uebersicht: Codable, Hashable, Sendable {
             s.notiz = b["notiz"]?.text ?? ""
             s.notizVon = b["notiz_von"]?.text ?? ""
             s.notizZeit = zeit(b["notiz_zeit"])
+            s.besitzer = b["besitzer"]?.text ?? ""   // Integration ≥ 1.12: je Postfach
             return s
         }
         let konten: [Konto] = (j["konten"]?.liste ?? []).compactMap { k in
@@ -284,8 +285,10 @@ public struct Uebersicht: Codable, Hashable, Sendable {
             return Brief(id: id, datum: d, absender: b["absender"]?.text ?? "", bild: b["bild"]?.bool ?? false, wichtig: b["wichtig"]?.bool ?? false,
                          erledigt: b["erledigt"]?.bool ?? false, kontoId: b["konto"]?.text ?? "", kontoName: b["konto_name"]?.text ?? "")
         }.sorted { $0.datum > $1.datum }
-        return Uebersicht(sendungen: sendungen, briefe: briefListe, konten: konten, stand: zeit(j["stand"]), fehler: j["fehler"]?.text ?? "",
-                          version: Int(j["version"]?.zahl ?? 1), geholt: geholt)
+        var u = Uebersicht(sendungen: sendungen, briefe: briefListe, konten: konten, stand: zeit(j["stand"]), fehler: j["fehler"]?.text ?? "",
+                           version: Int(j["version"]?.zahl ?? 1), geholt: geholt)
+        u.personen = (j["personen"]?.liste ?? []).compactMap { p in p["id"]?.text.map { Person(id: $0, name: p["name"]?.text ?? $0) } }
+        return u
     }
 
     /// Nur ein Postfach (Name oder ID; "" = alle)

@@ -68,9 +68,11 @@ public struct HomeAssistant: Sendable {
         if let ptFehler, ptVorher == true { throw ptFehler }
         if let stand = ptStand {
             var u = brief ?? Uebersicht(version: 4)
-            // eigene Sendungen der App („direkt“) bleiben, die Pakete der Briefankündigung entfallen
-            u.sendungen = stand.sendungen + u.sendungen.filter { $0.quelle == "direkt" }
-            u.personen = stand.personen
+            // eigene Sendungen der App („direkt“) bleiben; Pakete der Briefankündigung (aus den Postfächern, mit Besitzer je Postfach)
+            // nur, wenn Paket Tracker die Nummer nicht schon kennt – sonst doppelt (andere IDs)
+            let bekannt = Set(stand.sendungen.map { $0.nummer.uppercased() }.filter { !$0.isEmpty })
+            u.sendungen = stand.sendungen + u.sendungen.filter { $0.quelle == "direkt" || (!$0.nummer.isEmpty && !bekannt.contains($0.nummer.uppercased())) }
+            if !stand.personen.isEmpty { u.personen = stand.personen }
             return u
         }
         if let brief { return brief }
