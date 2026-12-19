@@ -7,6 +7,7 @@ struct EinstellungenAnsicht: View {
     @Environment(\.dismiss) private var schliessen
     @State private var pruefung = ""
     @State private var prueft = false
+    @State private var amazonAnmelden = false
 
     var body: some View {
         @Bindable var e = kern.einstellungen
@@ -43,6 +44,23 @@ struct EinstellungenAnsicht: View {
                 Text(T("Eigene Postleitzahl"))
             } footer: {
                 Text(T("Für DHL wie auf dhl.de nach „PLZ eingeben“: Absender, Empfänger und die Orte im Verlauf (die Postleitzahl geht nur an DHL). Außerdem erkennt die App damit deine Adresse auf Briefumschlägen – sie gilt nie als Absender."))
+            }
+
+            Section {
+                if e.amazon {
+                    LabeledContent(T("Angemeldet"), value: kern.amazonStand)
+                    Button(T("Jetzt holen")) { Task { await kern.amazonJetzt() } }.disabled(kern.laedt)
+                    Button(T("Abmelden"), role: .destructive) { Task { await AmazonKonto.abmelden(); e.amazon = false } }
+                } else {
+                    Button(T("Bei Amazon anmelden")) { amazonAnmelden = true }
+                }
+            } header: {
+                Text(T("Amazon-Konto"))
+            } footer: {
+                Text(T("Holt deine Bestellungen samt Stand (bestellt, versandt, heute, zugestellt) selbst aus „Meine Bestellungen“ – kein Eintragen mehr. Die Anmeldung bleibt auf diesem Gerät; Passwort und Bestellungen gehen nicht an Dritte."))
+            }
+            .sheet(isPresented: $amazonAnmelden) {
+                AmazonAnmeldung { e.amazon = true; Task { await kern.amazonJetzt() } }
             }
 
             Section {

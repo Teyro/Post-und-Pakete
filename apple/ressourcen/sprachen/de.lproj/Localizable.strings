@@ -34,6 +34,7 @@
 "17TRACK-Schlüssel (200 Sendungen frei)" = "17TRACK-Schlüssel (200 Sendungen frei)";
 "Abbrechen" = "Abbrechen";
 "Abfrage über %1." = "Abfrage über %1.";
+"Abgemeldet – bitte neu anmelden." = "Abgemeldet – bitte neu anmelden.";
 "Abholcode" = "Abholcode";
 "Abholcode %1" = "Abholcode %1";
 "Abholcode kopiert" = "Abholcode kopiert";
@@ -41,6 +42,7 @@
 "Abholen bis %1" = "Abholen bis %1";
 "Abholfrist endet" = "Abholfrist endet";
 "Abholstelle" = "Abholstelle";
+"Abmelden" = "Abmelden";
 "Absender" = "Absender";
 "Absender (DHL)" = "Absender (DHL)";
 "Absender ändern" = "Absender ändern";
@@ -61,6 +63,8 @@
 "Allgemein" = "Allgemein";
 "Als Geschenk markieren" = "Als Geschenk markieren";
 "Am Vortag an das Ende der Abholfrist erinnern" = "Am Vortag an das Ende der Abholfrist erinnern";
+"Amazon war nicht erreichbar." = "Amazon war nicht erreichbar.";
+"Amazon-Konto" = "Amazon-Konto";
 "an" = "an";
 "an – noch %1 Sendungen frei" = "an – noch %1 Sendungen frei";
 "angekommen" = "angekommen";
@@ -71,6 +75,7 @@
 "Angekündigt %1" = "Angekündigt %1";
 "Angekündigt am %1" = "Angekündigt am %1";
 "Angekündigte Briefe und Pakete. Zugang: in der App unter Einstellungen → „Widget verbinden“." = "Angekündigte Briefe und Pakete. Zugang: in der App unter Einstellungen → „Widget verbinden“.";
+"Angemeldet" = "Angemeldet";
 "Ansehen" = "Ansehen";
 "Anzahl" = "Anzahl";
 "Anzeige" = "Anzeige";
@@ -97,6 +102,7 @@
 "Barcode oder Sendungsnummer auf dem Paketschein ins Bild halten." = "Barcode oder Sendungsnummer auf dem Paketschein ins Bild halten.";
 "Beenden" = "Beenden";
 "Behörde" = "Behörde";
+"Bei Amazon anmelden" = "Bei Amazon anmelden";
 "Bei Hermes" = "Bei Hermes";
 "Beim Dienst" = "Beim Dienst";
 "Beim Dienst verfolgen" = "Beim Dienst verfolgen";
@@ -194,6 +200,7 @@
 "Hinzufügen" = "Hinzufügen";
 "Hinzufügen …" = "Hinzufügen …";
 "Hinzugefügt" = "Hinzugefügt";
+"Holt deine Bestellungen samt Stand (bestellt, versandt, heute, zugestellt) selbst aus „Meine Bestellungen“ – kein Eintragen mehr. Die Anmeldung bleibt auf diesem Gerät; Passwort und Bestellungen gehen nicht an Dritte." = "Holt deine Bestellungen samt Stand (bestellt, versandt, heute, zugestellt) selbst aus „Meine Bestellungen“ – kein Eintragen mehr. Die Anmeldung bleibt auf diesem Gerät; Passwort und Bestellungen gehen nicht an Dritte.";
 "Home Assistant" = "Home Assistant";
 "Home Assistant …" = "Home Assistant …";
 "Home Assistant ist nicht erreichbar (%1)." = "Home Assistant ist nicht erreichbar (%1).";
@@ -218,6 +225,7 @@
 "Integration (HACS)" = "Integration (HACS)";
 "Ja, %1" = "Ja, %1";
 "Jan" = "Jan";
+"Jetzt holen" = "Jetzt holen";
 "Jul" = "Jul";
 "Jun" = "Jun";
 "Kategorie" = "Kategorie";
@@ -448,6 +456,7 @@
 "Zugestellte zeigen (Tage)" = "Zugestellte zeigen (Tage)";
 "Zugestelltes automatisch archivieren" = "Zugestelltes automatisch archivieren";
 "Zugriff verweigert – bitte den Token prüfen." = "Zugriff verweigert – bitte den Token prüfen.";
+"Zuletzt geholt: %1" = "Zuletzt geholt: %1";
 "Zuletzt: %1" = "Zuletzt: %1";
 "Zur Abholung" = "Zur Abholung";
 "zur Abholung bereit" = "zur Abholung bereit";

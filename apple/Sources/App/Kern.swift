@@ -53,6 +53,9 @@ final class Kern {
     /// Mehr von DHL mit der Postleitzahl (Sendungsnummer → Absender, Empfänger, Orte)
     private(set) var mehr: [String: DHLMitPLZ.Mehr] = [:]
     @ObservationIgnored private var mehrZeit: [String: Date] = [:]
+    /// Amazon-Konto: letzter Stand („Zuletzt geholt 10:44“ oder Fehler) und wann zuletzt nachgesehen
+    private(set) var amazonStand = ""
+    @ObservationIgnored private var amazonZeit = Date.distantPast
     /// Kurze Meldung (z. B. „Hinzugefügt“ oder ein Fehler bei einer Aktion)
     var meldung = ""
     /// Gewählte Sendung (Liste → Detail; auch aus Widgets und Mitteilungen)
@@ -190,6 +193,7 @@ final class Kern {
                 && !liste.sendungen.contains(where: { $0.nummer == s.nummer.uppercased() }) && !verfolgung.moeglich(s.dienst).isEmpty {
                 liste.hinzufuegen(nummer: s.nummer, dienst: s.dienst, name: s.name.isEmpty ? s.absender : s.name, ruecksendung: s.ruecksendung)
             }
+            await amazonHolen(in: &liste)
             if !liste.sendungen.isEmpty {
                 let ohne = Set(liste.sendungen.filter { archiv.enthaelt($0) }.map(\.id))
                 _ = await liste.aktualisieren(verfolgung, ohne: ohne)
@@ -206,6 +210,30 @@ final class Kern {
         if !vorschau { await absenderErkennen() }
         widgetsSchreiben()
         nachLaden(self)
+    }
+
+    /// Bestellungen aus dem Amazon-Konto (höchstens alle 10 Minuten; [sofort] nach der Anmeldung oder „Jetzt holen“)
+    private func amazonHolen(in liste: inout DirektListe, sofort: Bool = false) async {
+        guard einstellungen.amazon, sofort || Date().timeIntervalSince(amazonZeit) > 600 else { return }
+        #if os(iOS)
+        // im Hintergrund (Abruf per Hintergrundaufgabe) laden Web-Ansichten nicht zuverlässig
+        guard UIApplication.shared.applicationState == .active else { return }
+        #endif
+        amazonZeit = Date()
+        switch await AmazonKonto().holen() {
+        case .ok(let l):
+            let ohne = archiv.nummern.union(liste.sendungen.filter { archiv.enthaelt($0) }.map(\.nummer))
+            Amazon.uebernehmen(l, in: &liste, ohne: ohne)
+            amazonStand = T("Zuletzt geholt: %1", Date().formatted(date: .omitted, time: .shortened))
+        case .abgemeldet: amazonStand = T("Abgemeldet – bitte neu anmelden.")
+        case .fehler: amazonStand = T("Amazon war nicht erreichbar.")
+        }
+    }
+
+    /// Nach der Anmeldung oder auf Knopfdruck gleich holen
+    func amazonJetzt() async {
+        amazonZeit = .distantPast
+        await laden()
     }
 
     /// Eigene Sendungen samt Stand an Home Assistant geben – so tauchen sie auf den anderen Geräten (Linux, Mac, iPhone) auf
@@ -777,6 +805,8 @@ final class Einstellungen {
     var autoArchiv: Bool { didSet { d.set(autoArchiv, forKey: "autoArchiv") } }
     /// Briefe mit „Infopost“/„Dialogpost“ und Werbewörtern als Werbung kennzeichnen
     var werbungKennzeichnen: Bool { didSet { d.set(werbungKennzeichnen, forKey: "werbungKennzeichnen") } }
+    /// Bei Amazon angemeldet: Bestellungen selbst holen
+    var amazon: Bool { didSet { d.set(amazon, forKey: "amazon") } }
     var token: String {
         didSet {
             guard !vorschau else { return }
@@ -815,6 +845,7 @@ final class Einstellungen {
         etappenZeigen = d.bool(forKey: "etappenZeigen")
         autoArchiv = d.bool(forKey: "autoArchiv")
         werbungKennzeichnen = d.bool(forKey: "werbungKennzeichnen")
+        amazon = !vorschau && d.bool(forKey: "amazon")
         // bis 1.0 lag der Token auf dem iPhone in den Einstellungen
         let alt = d.string(forKey: "token") ?? ""
         token = vorschau ? "" : Schluesselbund.lesen(konto: "token") ?? alt

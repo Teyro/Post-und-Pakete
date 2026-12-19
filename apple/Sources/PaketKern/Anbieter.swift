@@ -378,7 +378,7 @@ public struct SiebzehnAnbieter: Anbieter {
 public struct Ship24Anbieter: Anbieter {
     public init() {}
     public var name: String { "Ship24" }
-    public func kann(_ dienst: String, _ s: Schluessel) -> Bool { !s.ship24.isEmpty }
+    public func kann(_ dienst: String, _ s: Schluessel) -> Bool { !s.ship24.isEmpty && dienst != "amazon" }  // Amazon-Nummern kennt Ship24 nicht (wie in Home Assistant)
 
     public func abfragen(_ nummer: String, dienst: String, schluessel: Schluessel) async throws -> Spur {
         let koerper = try JSONSerialization.data(withJSONObject: ["trackingNumber": nummer])

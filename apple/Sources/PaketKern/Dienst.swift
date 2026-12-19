@@ -25,7 +25,7 @@ public enum Dienst {
     public static func vonNummer(_ nummer: String) -> String {
         let n = nummer.replacingOccurrences(of: " ", with: "").uppercased()
         func passt(_ muster: String) -> Bool { n.range(of: "^(" + muster + ")$", options: .regularExpression) != nil }
-        if passt("TBA[0-9]{9,14}|[0-9]{3}-[0-9]{7}-[0-9]{7}") { return "amazon" }
+        if passt("TBA[0-9]{9,14}|[0-9]{3}-[0-9]{7}-[0-9]{7}|DE[0-9]{10}") { return "amazon" }
         if passt("JJD[0-9]{12,20}|00[0-9]{18}|[0-9]{20}|[0-9]{12}") { return "dhl" }
         if passt("H[0-9A-Z]{19}") { return "hermes" }
         if passt("1Z[0-9A-Z]{16}") { return "ups" }
@@ -34,7 +34,7 @@ public enum Dienst {
 
     /// Sieht der Text wie eine Sendungsnummer aus? (für „Aus der Zwischenablage“)
     public static func nummerIn(_ text: String) -> String? {
-        let muster = "TBA[0-9]{9,14}|[0-9]{3}-[0-9]{7}-[0-9]{7}|JJD[0-9]{12,20}|1Z[0-9A-Z]{16}|H[0-9A-Z]{19}|[0-9]{11,20}"
+        let muster = "TBA[0-9]{9,14}|[0-9]{3}-[0-9]{7}-[0-9]{7}|DE[0-9]{10}|JJD[0-9]{12,20}|1Z[0-9A-Z]{16}|H[0-9A-Z]{19}|[0-9]{11,20}"
         guard let r = text.uppercased().range(of: muster, options: .regularExpression) else { return nil }
         return String(text.uppercased()[r])
     }
@@ -47,7 +47,9 @@ public enum Dienst {
         case "dpd": adresse = "https://tracking.dpd.de/status/de_DE/parcel/\(n)"
         case "gls": adresse = "https://gls-group.com/DE/de/paketverfolgung?match=\(n)"
         case "ups": adresse = "https://www.ups.com/track?loc=de_DE&tracknum=\(n)"
-        case "amazon": adresse = "https://track.amazon.de/tracking/\(n)"
+        // track.amazon.de gibt es nicht (mehr) – Bestellnummer → Bestelldetails, sonst die Bestellübersicht
+        case "amazon": adresse = nummer.range(of: "^[0-9]{3}-[0-9]{7}-[0-9]{7}$", options: .regularExpression) != nil
+            ? "https://www.amazon.de/gp/your-account/order-details?orderID=\(nummer)" : "https://www.amazon.de/gp/css/order-history"
         default: adresse = "https://www.dhl.de/de/privatkunden/pakete-empfangen/verfolgen.html?piececode=\(n)"
         }
         return URL(string: adresse)
