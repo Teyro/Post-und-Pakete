@@ -90,12 +90,7 @@ struct Zeitleiste: AppIntentTimelineProvider {
         let beginn = Date()
         if ha.eingerichtet {
             do {
-                // harte Grenze: WidgetKit beendet Widgets, die zu lange brauchen – dann bliebe nur der Platzhalter
-                let h = ha
-                var u = try await mitFrist(9) { try await h.laden(zeit: 8) }
-                // direkt verfolgte Sendungen aus dem letzten Stand der App behalten
-                let direkt = (e.daten.uebersicht?.sendungen ?? []).filter { $0.quelle == "direkt" }
-                u.sendungen = zusammenfuehren(ha: u.sendungen, direkt: direkt)
+                let u = try await widgetLaden(ha, letzter: e.daten.uebersicht)
                 e = Eintrag(date: Date(), daten: WidgetDaten(uebersicht: u, eingerichtet: true))
                 e.daten.knoepfe = true
                 WidgetZugangSpeicher.merken(ha)
@@ -113,6 +108,23 @@ struct Zeitleiste: AppIntentTimelineProvider {
         if ha.eingerichtet && !e.daten.fehler.isEmpty { await ha.diagnose(quelle: WidgetBericht.quelle, bericht: WidgetBericht.text(art: "Widget", herkunft: herkunft, eintrag: e, seit: beginn)) }
         return e
     }
+}
+
+/// Frisch aus Home Assistant wie in der App: gewählte Paketquelle, ohne Archiviertes (Archivstand aus HA – die Archivdatei
+/// der App sieht das Widget nicht), direkt verfolgte Sendungen aus dem letzten Stand der App behalten
+func widgetLaden(_ zugang: HomeAssistant, letzter: Uebersicht?) async throws -> Uebersicht {
+    var h = zugang
+    h.paketQuelle = Ablage.einstellungen.string(forKey: "paketQuelle") ?? "auto"
+    let ha = h
+    // harte Grenze: WidgetKit beendet Widgets, die zu lange brauchen – dann bliebe nur der Platzhalter
+    async let stand = mitFrist(9) { try await ha.ablage() }
+    var u = try await mitFrist(9) { try await ha.laden(zeit: 8) }
+    var archiv = Archiv()
+    archiv.staende = (try? await stand)?.archiv ?? [:] // ältere Integration ohne Ablage: nichts ausfiltern
+    let direkt = (letzter?.sendungen ?? []).filter { $0.quelle == "direkt" }
+    u.sendungen = zusammenfuehren(ha: u.sendungen, direkt: direkt).filter { !archiv.enthaelt($0) }
+    u.briefe = u.briefe.filter { !archiv.enthaelt($0) }
+    return u
 }
 
 /// Höchstens [sekunden] warten, sonst Fehler „nicht erreichbar“ (statt hängen zu bleiben)
@@ -150,8 +162,7 @@ struct EinfacheZeitleiste: TimelineProvider {
             if ha.eingerichtet {
                 e.daten.eingerichtet = true
                 do {
-                    var u = try await mitFrist(9) { try await ha.laden(zeit: 8) }
-                    u.sendungen = zusammenfuehren(ha: u.sendungen, direkt: (u0?.sendungen ?? []).filter { $0.quelle == "direkt" })
+                    let u = try await widgetLaden(ha, letzter: u0)
                     e = Eintrag(date: Date(), daten: WidgetDaten(uebersicht: u, eingerichtet: true))
                     e.daten.knoepfe = true
                     e.daten.einfach = true
