@@ -15,10 +15,12 @@ public enum Amazon {
         public var nummer: String = ""
         public var dienst: String = ""
         public var verfolgen: String = ""
+        /// Zustellcode (Einmalpasswort), falls Amazon die Lieferung nur gegen Code herausgibt
+        public var code: String = ""
 
-        public init(bestellung: String, artikel: String, status: String, genauer: String = "", nummer: String = "", dienst: String = "", verfolgen: String = "") {
+        public init(bestellung: String, artikel: String, status: String, genauer: String = "", nummer: String = "", dienst: String = "", verfolgen: String = "", code: String = "") {
             self.bestellung = bestellung; self.artikel = artikel; self.status = status; self.genauer = genauer
-            self.nummer = nummer; self.dienst = dienst; self.verfolgen = verfolgen
+            self.nummer = nummer; self.dienst = dienst; self.verfolgen = verfolgen; self.code = code
         }
     }
 
@@ -32,6 +34,13 @@ public enum Amazon {
         if hat("heute", "in zustellung", "zusteller", "wird zugestellt") { return (3, false) }
         if hat("versandt", "versendet", "unterwegs", "ankunft", "lieferstation", "verteilzentrum", "transport", "verspätet") { return (2, false) }
         return (1, false)
+    }
+
+    /// Zustellcode aus dem Text der Seite: „Einmalpasswort für die Lieferung: 123456“, „Dein Zustellcode lautet 1234“, „OTP: …“
+    public static func code(_ text: String) -> String {
+        let muster = #"\b(?:Einmal-?\s?passwort|Einmalcode|Einmal-Code|Zustell-?code|Liefer-?code|OTP)[^0-9\n]{0,60}?(\d{4,8})(?!\d)"#
+        guard let r = text.range(of: muster, options: [.regularExpression, .caseInsensitive]) else { return "" }
+        return String(text[r].reversed().drop { !$0.isNumber }.prefix { $0.isNumber }.reversed())
     }
 
     /// Liefertag aus „Ankunft morgen“, „Ankunft Montag“, „Lieferung 22. Dezember“, „Zugestellt: 17. Dez.“ → "2026-12-22" (sonst "")
@@ -99,6 +108,7 @@ public enum Amazon {
             // ab „versandt“ ein Ereignis, damit die Etappe weiterspringt (Stufe 2 braucht einen Verlauf) – nur bei neuem Text
             if s >= 2, neu.ereignisse.first?.text != text { neu.ereignisse.insert(Ereignis(zeit: jetzt, text: text), at: 0) }
             neu.anbieter = "Amazon-Konto"
+            neu.zustellcode = s < 4 ? (teile.map(\.code).first { !$0.isEmpty } ?? neu.zustellcode) : ""
             if neu != liste.sendungen[i] { neu.datum = jetzt; liste.sendungen[i] = neu; geaendert = true }
         }
         return geaendert

@@ -64,11 +64,13 @@ public struct Sendung: Codable, Hashable, Sendable, Identifiable {
     public var ausgehend: Bool = false
     public var besitzer: String = ""
     public var vielleichtHeute: Bool = false
+    /// Zustellcode (Einmalpasswort, z. B. bei Amazon): nur gegen diesen Code gibt der Fahrer das Paket heraus
+    public var zustellcode: String = ""
 
     enum CodingKeys: String, CodingKey {
         case id, datum, absender, name, nummer, dienst, dienstName, stand, erwartet, zeitfenster, kundenkonto, verfolgen, manuell, statusText,
              problem, erledigt, kontoId, kontoName, ereignisse, quelle, anbieter, ruecksendung, abholcode, abholort, abholadresse, abholfrist,
-             ruecksendefrist, notiz, notizVon, notizZeit, zoll, zollBar, geschenk, ausgehend, besitzer, vielleichtHeute
+             ruecksendefrist, notiz, notizVon, notizZeit, zoll, zollBar, geschenk, ausgehend, besitzer, vielleichtHeute, zustellcode
     }
 
     // gespeicherte Sendungen älterer Versionen kennen nicht alle Felder – fehlende bleiben leer
@@ -91,6 +93,7 @@ public struct Sendung: Codable, Hashable, Sendable, Identifiable {
         notiz = t(.notiz); notizVon = t(.notizVon)
         notizZeit = (try? c.decodeIfPresent(Date.self, forKey: .notizZeit)) ?? nil
         zoll = t(.zoll); zollBar = j(.zollBar); geschenk = j(.geschenk); ausgehend = j(.ausgehend); besitzer = t(.besitzer); vielleichtHeute = j(.vielleichtHeute)
+        zustellcode = t(.zustellcode)
     }
 
     /// Bis wann zurückschicken (von Home Assistant, sonst aus Shop und Zustelltag) – nil, wenn unbekannt
@@ -99,6 +102,12 @@ public struct Sendung: Codable, Hashable, Sendable, Identifiable {
         if let d = Texte.tagAus(ruecksendefrist) { return d }
         let zugestellt = ereignisse.compactMap(\.zeit).max() ?? datum
         return Rueckgabe.frist(shop: name.isEmpty ? absender : name, dienst: dienst, zugestellt: zugestellt)
+    }
+
+    /// Code, den man gerade braucht: Abholcode an der Abholstelle, sonst Zustellcode für den Fahrer (nil = keiner)
+    public var code: String? {
+        if zumAbholen && !abholcode.isEmpty { return abholcode }
+        return !fertig && !zustellcode.isEmpty ? zustellcode : nil
     }
 
     /// Paket wartet auf Abholung (mit Code oder Abholstelle)
@@ -337,6 +346,28 @@ public struct Gruppen: Equatable, Sendable {
 }
 
 /// Eine Person aus Home Assistant (person.anna, „Anna“)
+/// Welche Pakete eine Live-Aktivität (Sperrbildschirm, Dynamic Island) bekommen: Modus "alle" (alle, die heute kommen) ·
+/// "code" (nur mit Abhol-/Zustellcode) · "aus"; je Paket von Hand an (auch an anderen Tagen) bzw. aus
+public enum LiveAuswahl {
+    public static func zeigt(_ s: Sendung, heute: Bool, modus: String, an: Set<String>, aus: Set<String>) -> Bool {
+        if s.fertig || aus.contains(s.id) { return false }
+        if an.contains(s.id) { return true }
+        switch modus {
+        case "alle": return heute
+        case "code": return heute && s.code != nil
+        default: return false
+        }
+    }
+
+    public static func auswahl(heute: [Sendung], alle: [Sendung], modus: String, an: Set<String>, aus: Set<String>) -> [Sendung] {
+        let heuteIds = Set(heute.map(\.id))
+        var gesehen = Set<String>()
+        return (heute + alle.filter { an.contains($0.id) }).filter {
+            gesehen.insert($0.id).inserted && zeigt($0, heute: heuteIds.contains($0.id), modus: modus, an: an, aus: aus)
+        }
+    }
+}
+
 public struct Person: Codable, Hashable, Sendable, Identifiable {
     public var id: String
     public var name: String

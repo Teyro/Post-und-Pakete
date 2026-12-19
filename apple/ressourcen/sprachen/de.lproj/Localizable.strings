@@ -57,6 +57,7 @@
 "Alle" = "Alle";
 "Alle Absender" = "Alle Absender";
 "Alle anzeigen …" = "Alle anzeigen …";
+"Alle Pakete, die heute kommen" = "Alle Pakete, die heute kommen";
 "Alle zusammen ins Archiv legen – auch mit ⌃⌘A." = "Alle zusammen ins Archiv legen – auch mit ⌃⌘A.";
 "Allen" = "Allen";
 "Alles" = "Alles";
@@ -90,6 +91,7 @@
 "Art" = "Art";
 "Auch in Home Assistant eintragen" = "Auch in Home Assistant eintragen";
 "Aug" = "Aug";
+"Aus" = "Aus";
 "aus – DHL-Schlüssel in der Integration" = "aus – DHL-Schlüssel in der Integration";
 "aus – Schlüssel in der Integration" = "aus – Schlüssel in der Integration";
 "Aus den Personen in Home Assistant (Paket Tracker). Pakete „für alle“ und ohne Besitzer bleiben immer sichtbar." = "Aus den Personen in Home Assistant (Paket Tracker). Pakete „für alle“ und ohne Besitzer bleiben immer sichtbar.";
@@ -127,6 +129,7 @@
 "Daten übermittelt" = "Daten übermittelt";
 "Dazu kommen %1 Briefe: %2." = "Dazu kommen %1 Briefe: %2.";
 "Dazu kommt ein Brief von %1." = "Dazu kommt ein Brief von %1.";
+"Dem Fahrer bei der Übergabe nennen." = "Dem Fahrer bei der Übergabe nennen.";
 "Den Text auf dem Umschlag liest die App auf dem Gerät (Apple Vision) – kein Bild geht an Dritte. Unsichere Treffer stehen als „vermutlich: …“ da; antippen zum Zuordnen." = "Den Text auf dem Umschlag liest die App auf dem Gerät (Apple Vision) – kein Bild geht an Dritte. Unsichere Treffer stehen als „vermutlich: …“ da; antippen zum Zuordnen.";
 "Der Dienst meldet gerade nichts Neues – das ist oft normal (Wochenende, Umschlag). Nach ein paar Tagen hilft eine Nachforschung." = "Der Dienst meldet gerade nichts Neues – das ist oft normal (Wochenende, Umschlag). Nach ein paar Tagen hilft eine Nachforschung.";
 "Dez" = "Dez";
@@ -258,7 +261,7 @@
 "Letztes Jahr" = "Letztes Jahr";
 "Links einen Brief oder ein Paket wählen." = "Links einen Brief oder ein Paket wählen.";
 "Live von DHL" = "Live von DHL";
-"Live-Aktivität für Pakete, die heute kommen" = "Live-Aktivität für Pakete, die heute kommen";
+"Live-Aktivität (Sperrbildschirm, Dynamic Island)" = "Live-Aktivität (Sperrbildschirm, Dynamic Island)";
 "Live-Aktivitäten sind aus – iPhone-Einstellungen → Post & Pakete → Live-Aktivitäten erlauben." = "Live-Aktivitäten sind aus – iPhone-Einstellungen → Post & Pakete → Live-Aktivitäten erlauben.";
 "Löschen" = "Löschen";
 "Mai" = "Mai";
@@ -313,6 +316,7 @@
 "Nur Briefe" = "Nur Briefe";
 "Nur meine Pakete" = "Nur meine Pakete";
 "Nur meine Pakete zeigen" = "Nur meine Pakete zeigen";
+"Nur mit Abhol- oder Zustellcode" = "Nur mit Abhol- oder Zustellcode";
 "Nur noch %1 Zustellstopps" = "Nur noch %1 Zustellstopps";
 "Nur noch 1 Zustellstopp" = "Nur noch 1 Zustellstopp";
 "Nur noch wenige Zustellstopps" = "Nur noch wenige Zustellstopps";
@@ -468,6 +472,9 @@
 "Zur Abholung bereit" = "Zur Abholung bereit";
 "Zur Abholung bereit: %1." = "Zur Abholung bereit: %1.";
 "Zurück in die Liste" = "Zurück in die Liste";
+"Zustellcode" = "Zustellcode";
+"Zustellcode %1" = "Zustellcode %1";
+"Zustellcode kopiert" = "Zustellcode kopiert";
 "Zusteller unterwegs" = "Zusteller unterwegs";
 "Zustellung heute" = "Zustellung heute";
 "Zustellung umleiten (Nachbar, Ablageort) …" = "Zustellung umleiten (Nachbar, Ablageort) …";

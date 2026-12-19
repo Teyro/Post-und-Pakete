@@ -107,7 +107,11 @@ struct EinstellungenAnsicht: View {
                 Toggle(T("Mitteilungen bei neuem Stand"), isOn: $e.mitteilungen)
                     .onChange(of: e.mitteilungen) { _, an in if an { Task { await kern.mitteilungenErlauben() } } }
                 #if os(iOS)
-                Toggle(T("Live-Aktivität für Pakete, die heute kommen"), isOn: $e.liveAktivitaet)
+                Picker(T("Live-Aktivität (Sperrbildschirm, Dynamic Island)"), selection: $e.liveModus) {
+                    Text(T("Alle Pakete, die heute kommen")).tag("alle")
+                    Text(T("Nur mit Abhol- oder Zustellcode")).tag("code")
+                    Text(T("Aus")).tag("aus")
+                }
                 #endif
                 Toggle(T("Nach der Zustellung an die Rücksendefrist erinnern"), isOn: $e.rueckgabeErinnern)
                 if e.mitteilungen {

@@ -32,6 +32,8 @@ final class AmazonKonto: NSObject, WKNavigationDelegate {
         if angemeldet != true { return .abgemeldet }
         guard let text = try? await w.callAsyncJavaScript(Self.listeSkript, arguments: [:], contentWorld: .defaultClient) as? String,
               var liste = try? JSONDecoder().decode([Amazon.Lieferung].self, from: Data(text.utf8)) else { return .fehler }
+        // „code“ bringt erst den Text der Lieferung mit – daraus den Zustellcode lesen
+        for i in liste.indices { liste[i].code = Amazon.code(liste[i].code) }
         // Sendungsverfolgung nur für offene Lieferungen (höchstens 6 – jede Seite dauert ein paar Sekunden)
         var offen = 0
         for i in liste.indices where offen < 6 && !liste[i].verfolgen.isEmpty && (Amazon.stufe(liste[i].status)?.stufe ?? 4) < 4 {
@@ -42,6 +44,7 @@ final class AmazonKonto: NSObject, WKNavigationDelegate {
             liste[i].genauer = j["genauer"] ?? ""
             liste[i].nummer = j["nummer"] ?? ""
             liste[i].dienst = j["dienst"] ?? ""
+            if liste[i].code.isEmpty { liste[i].code = Amazon.code(j["seite"] ?? "") }
         }
         return .ok(liste)
     }
@@ -80,7 +83,7 @@ final class AmazonKonto: NSObject, WKNavigationDelegate {
         const titel = [...b.querySelectorAll('.yohtmlc-product-title, a[href*="/dp/"], a[href*="/gp/product/"]')]
           .map(a => (a.innerText || '').trim()).filter(x => x.length > 3);
         const v = [...b.querySelectorAll('a')].find(a => /progress-tracker|ship-track/.test(a.href) || /Lieferung verfolgen|Sendung verfolgen/i.test(a.innerText));
-        aus.push({ bestellung: m[0], artikel: (titel[0] || '').slice(0, 60), status: status.replace(/\\s+/g, ' '), verfolgen: v ? v.href : '', genauer: '', nummer: '', dienst: '' });
+        aus.push({ bestellung: m[0], artikel: (titel[0] || '').slice(0, 60), status: status.replace(/\\s+/g, ' '), verfolgen: v ? v.href : '', genauer: '', nummer: '', dienst: '', code: (b.innerText || '').slice(0, 3000) });
       }
     }
     return JSON.stringify(aus);
@@ -93,7 +96,7 @@ final class AmazonKonto: NSObject, WKNavigationDelegate {
     const nummer = (t.match(/(?:Trackingnummer|Sendungsnummer|Tracking-ID)[:\\s]+([A-Z0-9]{8,34})/i) || [])[1] || '';
     let dienst = ((t.match(/(?:Versendet mit|Versand durch|Zustellung durch|Lieferung durch)\\s+([^\\n]{2,30})/i) || [])[1] || '').trim();
     const genauer = f('#secondaryStatus') || f('.pt-status-secondary-status') || f('#primaryStatus');
-    return JSON.stringify({ genauer: genauer.slice(0, 120), nummer, dienst });
+    return JSON.stringify({ genauer: genauer.slice(0, 120), nummer, dienst, seite: t.slice(0, 20000) });
     """
 
     /// Amazon-Anmeldung vergessen (nur die Daten von amazon.*, DHL & Co. bleiben)

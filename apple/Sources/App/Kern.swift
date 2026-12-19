@@ -172,7 +172,8 @@ final class Kern {
     }
 
     /// Neu laden (Home Assistant und direkt verfolgte); meldet neue Stände und schreibt den Stand für die Widgets
-    func laden(still: Bool = false) async {
+    /// hintergrund: vom Hintergrundabruf (iOS gibt ~30 s) – kürzere Fristen, ohne Texterkennung auf Umschlägen
+    func laden(still: Bool = false, hintergrund: Bool = false) async {
         if !still { laedt = true }
         defer { laedt = false }
         let vorher = alle
@@ -180,7 +181,7 @@ final class Kern {
         let ersterAbruf = daten == nil
         if einstellungen.eingerichtet {
             do {
-                daten = try await ha.laden()
+                daten = try await ha.laden(zeit: hintergrund ? 10 : 20)
                 fehler = ""
             } catch let e as HAFehler {
                 fehler = e.text
@@ -214,7 +215,7 @@ final class Kern {
         Umschlaege.aufraeumen(behalten: Set(alleBriefe.map(\.id)).union(archiv.briefe.map(\.id)))
         if einstellungen.rueckgabeErinnern && !vorschau { await rueckgabenErinnern() }
         if einstellungen.mitteilungen && !vorschau { await hinweiseMelden() }
-        if !vorschau { await absenderErkennen() }
+        if !vorschau && !hintergrund { await absenderErkennen() }
         widgetsSchreiben()
         nachLaden(self)
     }
@@ -238,6 +239,22 @@ final class Kern {
             amazonStand = T("Abgemeldet – bitte neu anmelden.")
         case .fehler: amazonStand = T("Amazon war nicht erreichbar.")
         }
+    }
+
+    /// Ist gerade etwas unterwegs (dann öfter im Hintergrund nachsehen)?
+    var etwasUnterwegs: Bool { ohneArchiv.contains { !$0.fertig && $0.stand != "abholbereit" } }
+
+    /// Pakete mit Live-Aktivität (gemeinsam für App und Detail-Schalter)
+    var livePakete: [Sendung] {
+        let e = einstellungen
+        return LiveAuswahl.auswahl(heute: gruppen.heute, alle: ohneArchiv, modus: e.liveModus, an: e.liveAn, aus: e.liveAus)
+    }
+
+    /// Je Paket: Live-Aktivität an/aus (überstimmt den Modus) und gleich abgleichen
+    func liveSetzen(_ s: Sendung, _ an: Bool) {
+        let e = einstellungen
+        if an { e.liveAus.remove(s.id); e.liveAn.insert(s.id) } else { e.liveAn.remove(s.id); e.liveAus.insert(s.id) }
+        nachLaden(self)
     }
 
     /// Nach der Anmeldung oder auf Knopfdruck gleich holen
@@ -791,7 +808,10 @@ final class Einstellungen {
     /// Ohne Home Assistant benutzen (nur direkt verfolgen)
     var direktModus: Bool { didSet { d.set(direktModus, forKey: "direktModus") } }
     /// Live-Aktivität für Pakete, die heute kommen (iPhone)
-    var liveAktivitaet: Bool { didSet { d.set(liveAktivitaet, forKey: "liveAktivitaet") } }
+    var liveModus: String { didSet { d.set(liveModus, forKey: "liveModus") } }
+    /// Je Paket von Hand: Live-Aktivität immer bzw. nie (Sendungs-IDs)
+    var liveAn: Set<String> { didSet { d.set(Array(liveAn), forKey: "liveAn") } }
+    var liveAus: Set<String> { didSet { d.set(Array(liveAus), forKey: "liveAus") } }
     /// Was die Liste zeigt: "alle" | "briefe" | "pakete"
     var bereich: String { didSet { d.set(bereich, forKey: "bereich") } }
     /// Nach der Zustellung automatisch an die Rücksendefrist erinnern
@@ -843,7 +863,10 @@ final class Einstellungen {
         tageZugestellt = d.integer(forKey: "tageZugestellt")
         auchInHA = d.bool(forKey: "auchInHA")
         direktModus = d.bool(forKey: "direktModus")
-        liveAktivitaet = d.bool(forKey: "liveAktivitaet")
+        // bis 3.2 nur an/aus
+        liveModus = d.string(forKey: "liveModus") ?? (d.bool(forKey: "liveAktivitaet") ? "alle" : "aus")
+        liveAn = Set(d.stringArray(forKey: "liveAn") ?? [])
+        liveAus = Set(d.stringArray(forKey: "liveAus") ?? [])
         bereich = d.string(forKey: "bereich") ?? "alle"
         rueckgabeErinnern = d.bool(forKey: "rueckgabeErinnern")
         autoUpdate = d.bool(forKey: "autoUpdate")

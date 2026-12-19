@@ -70,6 +70,15 @@ public enum PaketTracker {
         .sorted { $0.datum > $1.datum }
     }
 
+    /// Nummern der Pakete mit gültigem Zustellcode (has_delivery_code) – den Code selbst gibt Paket Tracker nur per WebSocket heraus
+    public static func codeNummern(_ zustaende: [[String: Any]]) -> [String] {
+        zustaende.compactMap { z in
+            guard (z["entity_id"] as? String ?? "").hasPrefix("sensor.paket_"), let a = z["attributes"] as? [String: Any],
+                  a["has_delivery_code"] as? Bool == true, let n = a["number"] as? String, !n.isEmpty else { return nil }
+            return n
+        }
+    }
+
     /// Nummer aus der App-Kennung („pt:<nummer>“) oder nil, wenn die Sendung nicht vom Paket Tracker kommt
     public static func nummer(_ id: String) -> String? { id.hasPrefix("pt:") ? String(id.dropFirst(3)) : nil }
 
@@ -92,7 +101,8 @@ public extension HomeAssistant {
                 let da = j["da"] as? Bool ?? false
                 PaketTrackerMerker.setze(basis, da: da)
                 guard da else { return nil }
-                return PaketTracker.Stand(sendungen: PaketTracker.sendungen(j["pakete"] as? [[String: Any]] ?? [], moeglich: PaketTracker.nummern(j["moeglich"])),
+                let pakete = j["pakete"] as? [[String: Any]] ?? []
+                return PaketTracker.Stand(sendungen: await mitZustellcodes(PaketTracker.sendungen(pakete, moeglich: PaketTracker.nummern(j["moeglich"])), PaketTracker.codeNummern(pakete)),
                                           personen: PaketTracker.personen(j["personen"] as? [[String: Any]] ?? []))
             } catch let f as HAFehler where [400, 401, 403, 404, 405, -2].contains(f.status) {
                 PaketTrackerMerker.vorlageGehtNicht(merk) // kein Admin-Token o. Ä.: ab jetzt der alte Weg
@@ -106,8 +116,58 @@ public extension HomeAssistant {
         let personen = l.filter { ($0["entity_id"] as? String ?? "").hasPrefix("person.") }.map {
             ["id": $0["entity_id"] ?? "", "name": ($0["attributes"] as? [String: Any])?["friendly_name"] ?? ""] as [String: Any]
         }
-        return PaketTracker.Stand(sendungen: PaketTracker.sendungen(l, moeglich: PaketTracker.nummern((heute["attributes"] as? [String: Any])?["possible"])),
+        return PaketTracker.Stand(sendungen: await mitZustellcodes(PaketTracker.sendungen(l, moeglich: PaketTracker.nummern((heute["attributes"] as? [String: Any])?["possible"])), PaketTracker.codeNummern(l)),
                                   personen: PaketTracker.personen(personen))
+    }
+
+    /// Zustellcodes eintragen (nur für Pakete, die einen haben – meist keins, dann keine Verbindung)
+    func mitZustellcodes(_ sendungen: [Sendung], _ nummern: [String]) async -> [Sendung] {
+        guard !nummern.isEmpty else { return sendungen }
+        let codes = await zustellcodes(Array(nummern.prefix(10)))
+        return sendungen.map { s in
+            guard let n = PaketTracker.nummer(s.id), let c = codes[n] else { return s }
+            var x = s; x.zustellcode = c; return x
+        }
+    }
+
+    /// Zustellcodes über die WebSocket-Schnittstelle von Home Assistant (Befehl parcel_tracker/delivery_code); Fehler = keine Codes
+    func zustellcodes(_ nummern: [String]) async -> [String: String] {
+        guard var u = URLComponents(string: basis + "/api/websocket") else { return [:] }
+        u.scheme = u.scheme == "https" ? "wss" : "ws"
+        guard let url = u.url else { return [:] }
+        var r = URLRequest(url: url)
+        r.timeoutInterval = 8 // antwortet niemand, bricht receive() nach 8 s ab
+        let t = URLSession.shared.webSocketTask(with: r)
+        t.resume()
+        defer { t.cancel(with: .normalClosure, reason: nil) }
+        func senden(_ o: [String: Any]) async throws {
+            try await t.send(.string(String(decoding: try JSONSerialization.data(withJSONObject: o), as: UTF8.self)))
+        }
+        func empfangen() async throws -> [String: Any] {
+            let d: Data
+            switch try await t.receive() {
+            case .string(let s): d = Data(s.utf8)
+            case .data(let x): d = x
+            @unknown default: d = Data()
+            }
+            return (try? JSONSerialization.jsonObject(with: d) as? [String: Any]) ?? [:]
+        }
+        do {
+            _ = try await empfangen() // auth_required
+            try await senden(["type": "auth", "access_token": token])
+            guard try await empfangen()["type"] as? String == "auth_ok" else { return [:] }
+            for (i, n) in nummern.enumerated() { try await senden(["id": i + 1, "type": "parcel_tracker/delivery_code", "number": n]) }
+            var erg: [String: String] = [:]
+            for _ in nummern {
+                let a = try await empfangen()
+                if let id = a["id"] as? Int, (1...nummern.count).contains(id), let c = (a["result"] as? [String: Any])?["code"] as? String, !c.isEmpty {
+                    erg[nummern[id - 1]] = c
+                }
+            }
+            return erg
+        } catch {
+            return [:]
+        }
     }
 
     /// Ist „Paket Tracker“ eingerichtet? Aus dem letzten Abruf gemerkt, sonst einmal nachfragen

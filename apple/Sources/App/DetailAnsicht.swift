@@ -38,6 +38,31 @@ struct DetailAnsicht: View {
                                  link: Hinweise.nachforschung(sendung.dienst).map { (T("Nachforschen"), $0) })
                 }
                 if sendung.zumAbholen { AbholKarte(kern: kern, sendung: sendung) }
+                #if os(iOS)
+                if !sendung.fertig {
+                    Toggle(T("Live-Aktivität (Sperrbildschirm, Dynamic Island)"), isOn: Binding(
+                        get: { kern.livePakete.contains { $0.id == sendung.id } },
+                        set: { kern.liveSetzen(sendung, $0) }))
+                        .font(.callout)
+                        .padding(.horizontal, 4)
+                }
+                #endif
+                if !sendung.zustellcode.isEmpty && !sendung.fertig {
+                    HStack(alignment: .firstTextBaseline) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Label(T("Zustellcode"), systemImage: "key.fill").font(.caption).foregroundStyle(.secondary)
+                            Text(sendung.zustellcode).font(.system(size: 40, weight: .bold, design: .monospaced)).kerning(4).textSelection(.enabled)
+                            Text(T("Dem Fahrer bei der Übergabe nennen.")).font(.caption).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Button { Zwischenablage.kopieren(sendung.zustellcode); kern.meldung = T("Zustellcode kopiert") } label: {
+                            Label(T("Kopieren"), systemImage: "doc.on.doc")
+                        }
+                        .buttonStyle(.bordered)
+                    }
+                    .padding()
+                    .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                }
                 if let bis = sendung.rueckgabeBis, bis >= Calendar.current.startOfDay(for: Date()) { RueckgabeKarte(kern: kern, sendung: sendung, bis: bis) }
                 if !sendung.zumAbholen && !anzeige.ereignisse.filter({ !$0.ort.isEmpty }).isEmpty {
                     StationenKarte(ereignisse: anzeige.ereignisse)

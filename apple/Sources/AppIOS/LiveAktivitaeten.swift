@@ -8,7 +8,7 @@ import PaketKern
 enum LiveAktivitaeten {
     static func abgleichen(_ kern: Kern, darfStarten: Bool) async {
         guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
-        let heute = kern.einstellungen.liveAktivitaet ? kern.gruppen.heute : []
+        let heute = kern.livePakete
         let laufend = Activity<PaketAktivitaet>.activities
         for a in laufend {
             if let s = heute.first(where: { $0.id == a.attributes.id }) {
@@ -29,6 +29,6 @@ enum LiveAktivitaeten {
 
     static func zustand(_ s: Sendung) -> PaketAktivitaet.ContentState {
         .init(stand: s.stand, standText: s.zumAbholen && !s.abholort.isEmpty ? s.abholort : Texte.stand(s), stufe: s.stufe,
-              zeitfenster: s.zeitfenster, abholcode: s.zumAbholen ? s.abholcode : "")
+              zeitfenster: s.zeitfenster, abholcode: s.code ?? "", zustell: s.code != nil && !s.zumAbholen)
     }
 }

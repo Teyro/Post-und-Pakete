@@ -472,13 +472,13 @@ struct SendungsZeile: View {
                 }
             }
             Spacer(minLength: 0)
-            if sendung.zumAbholen && !sendung.abholcode.isEmpty {
-                Text(sendung.abholcode)
+            if let code = sendung.code {
+                Text(code)
                     .font(.system(.callout, design: .monospaced).weight(.bold))
                     .padding(.horizontal, 8).padding(.vertical, 4)
                     .background(Color.accentColor.opacity(0.14), in: Capsule())
                     .foregroundStyle(Color.accentColor)
-                    .accessibilityLabel(T("Abholcode %1", sendung.abholcode))
+                    .accessibilityLabel(sendung.zumAbholen ? T("Abholcode %1", code) : T("Zustellcode %1", code))
             }
         }
         .padding(.vertical, 4)

@@ -11,7 +11,9 @@ struct PaketAktivitaet: ActivityAttributes {
         var standText: String
         var stufe: Int
         var zeitfenster: String
+        /// Abhol- oder (zustell = true) Zustellcode
         var abholcode: String = ""
+        var zustell: Bool = false
     }
     var id: String
     var titel: String
@@ -31,7 +33,7 @@ struct PaketAktivitaetWidget: Widget {
                 Spacer(minLength: 0)
                 if !k.state.abholcode.isEmpty {
                     VStack(spacing: 0) {
-                        Text(T("Abholcode")).font(.caption2).foregroundStyle(.secondary)
+                        Text(k.state.zustell ? T("Zustellcode") : T("Abholcode")).font(.caption2).foregroundStyle(.secondary)
                         Text(k.state.abholcode).font(.system(size: 22, weight: .bold, design: .monospaced))
                     }
                 }

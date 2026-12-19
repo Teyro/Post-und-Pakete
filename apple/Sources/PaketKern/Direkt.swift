@@ -142,6 +142,7 @@ public func zusammenfuehren(ha: [Sendung], direkt: [Sendung]) -> [Sendung] {
             if erg[i].name.isEmpty { erg[i].name = d.name }
             erg[i].ruecksendung = erg[i].ruecksendung || d.ruecksendung
             if erg[i].anbieter.isEmpty { erg[i].anbieter = d.anbieter }
+            if erg[i].zustellcode.isEmpty { erg[i].zustellcode = d.zustellcode }
         } else {
             erg.append(d)
         }

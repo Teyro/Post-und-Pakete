@@ -23,7 +23,7 @@ struct PaketboteApp: App {
             if neu == .active {
                 Task { await kern.laden(still: true); await LiveAktivitaeten.abgleichen(kern, darfStarten: true); await WidgetVerbinder.beiBedarf(kern); await UpdateHinweis.shared.pruefen() }
             }
-            if neu == .background { Hintergrund.planen() }
+            if neu == .background { Task { @MainActor in Hintergrund.planen() } }
         }
         .backgroundTask(.appRefresh(Hintergrund.kennung)) {
             await Hintergrund.ausfuehren()
@@ -44,20 +44,22 @@ struct PaketboteApp: App {
     }
 }
 
-/// Hintergrundabruf: iOS weckt die App ab und zu (frühestens alle 30 Minuten) – dann neue Stände melden
+/// Hintergrundabruf: iOS weckt die App ab und zu – wann genau, entscheidet iOS (nach Akku, Nutzung und wie schnell die App
+/// fertig wird). Darum: kurzer, leichter Abruf; mit Paketen unterwegs frühestens nach 15, sonst nach 60 Minuten.
 enum Hintergrund {
     static let kennung = "de.teyro.paketbote.aktualisieren"
 
+    @MainActor
     static func planen() {
         let a = BGAppRefreshTaskRequest(identifier: kennung)
-        a.earliestBeginDate = Date().addingTimeInterval(30 * 60)
+        a.earliestBeginDate = Date().addingTimeInterval(Kern.shared.etwasUnterwegs ? 15 * 60 : 60 * 60)
         try? BGTaskScheduler.shared.submit(a)
     }
 
     @MainActor
     static func ausfuehren() async {
         planen()
-        await Kern.shared.laden(still: true)
+        await Kern.shared.laden(still: true, hintergrund: true)
         await UpdateHinweis.shared.pruefen()
     }
 }
