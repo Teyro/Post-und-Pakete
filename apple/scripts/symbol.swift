@@ -1,10 +1,12 @@
-// App-Symbol zeichnen: weißer Brief und gelbes Paket auf blauem Verlauf („Post & Pakete“).
+// App-Symbol: Vorlage ressourcen/symbol-1024.png (aus ressourcen/symbol.svg) – fürs iPhone randvoll ohne Alpha,
+// für den Mac mit Rand, abgerundet und Schatten.
 // Aufruf: swift scripts/symbol.swift <Ordner.iconset> <AppIcon-1024.png>
 import AppKit
 import ImageIO
 
 let ordner = CommandLine.arguments[1]
 let gross = CommandLine.arguments[2]
+let vorlage = NSImage(contentsOfFile: "ressourcen/symbol-1024.png")!
 try? FileManager.default.createDirectory(atPath: ordner, withIntermediateDirectories: true)
 
 /// rand: macOS-Symbole haben Luft drumherum, iOS-Symbole füllen die Fläche (iOS rundet selbst ab)
@@ -13,42 +15,23 @@ func bild(_ px: Int, mac: Bool) -> Data {
                                hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
     NSGraphicsContext.saveGraphicsState()
     NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+    NSGraphicsContext.current?.imageInterpolation = .high
     let s = CGFloat(px)
     let rand = mac ? s * 0.1 : 0
     let flaeche = NSRect(x: rand, y: rand, width: s - 2 * rand, height: s - 2 * rand)
     let form = mac ? NSBezierPath(roundedRect: flaeche, xRadius: flaeche.width * 0.225, yRadius: flaeche.width * 0.225) : NSBezierPath(rect: flaeche)
-    NSGraphicsContext.current?.saveGraphicsState()
     if mac {
+        NSGraphicsContext.current?.saveGraphicsState()
         let schatten = NSShadow()
         schatten.shadowColor = NSColor.black.withAlphaComponent(0.3)
         schatten.shadowOffset = NSSize(width: 0, height: -s * 0.01)
         schatten.shadowBlurRadius = s * 0.025
         schatten.set()
+        NSColor.black.setFill(); form.fill()
+        NSGraphicsContext.current?.restoreGraphicsState()
     }
-    NSGradient(colors: [NSColor(red: 0.25, green: 0.56, blue: 1.0, alpha: 1), NSColor(red: 0.12, green: 0.3, blue: 0.85, alpha: 1)])!
-        .draw(in: form, angle: -90)
-    NSGraphicsContext.current?.restoreGraphicsState()
-    NSGradient(colors: [NSColor.white.withAlphaComponent(0.25), NSColor.white.withAlphaComponent(0)])!.draw(in: form, angle: -90)
-    // Brief (hinten, leicht gedreht) und Paket (vorn rechts) – „Post & Pakete“
-    let brief = NSImage.SymbolConfiguration(pointSize: s * 0.24, weight: .semibold).applying(NSImage.SymbolConfiguration(paletteColors: [.white]))
-    if let sym = NSImage(systemSymbolName: "envelope.fill", accessibilityDescription: nil)?.withSymbolConfiguration(brief), let ctx = NSGraphicsContext.current?.cgContext {
-        let g = sym.size
-        ctx.saveGState()
-        ctx.translateBy(x: s * 0.42, y: s * 0.58)
-        ctx.rotate(by: 8 * .pi / 180)
-        sym.draw(in: NSRect(x: -g.width / 2, y: -g.height / 2, width: g.width, height: g.height))
-        ctx.restoreGState()
-    }
-    // Paket mit dunklem Rand, damit es sich vom Brief abhebt
-    let umriss = NSImage.SymbolConfiguration(pointSize: s * 0.245, weight: .black).applying(NSImage.SymbolConfiguration(paletteColors: [NSColor(red: 0.12, green: 0.25, blue: 0.72, alpha: 1)]))
-    let paket = NSImage.SymbolConfiguration(pointSize: s * 0.22, weight: .semibold)
-        .applying(NSImage.SymbolConfiguration(paletteColors: [NSColor(red: 1.0, green: 0.8, blue: 0.0, alpha: 1)]))
-    if let r = NSImage(systemSymbolName: "shippingbox.fill", accessibilityDescription: nil)?.withSymbolConfiguration(umriss),
-       let p = NSImage(systemSymbolName: "shippingbox.fill", accessibilityDescription: nil)?.withSymbolConfiguration(paket) {
-        let mitte = NSPoint(x: s * 0.6, y: s * 0.4)
-        r.draw(in: NSRect(x: mitte.x - r.size.width / 2, y: mitte.y - r.size.height / 2, width: r.size.width, height: r.size.height))
-        p.draw(in: NSRect(x: mitte.x - p.size.width / 2, y: mitte.y - p.size.height / 2, width: p.size.width, height: p.size.height))
-    }
+    form.addClip()
+    vorlage.draw(in: flaeche)
     NSGraphicsContext.restoreGraphicsState()
     return rep.representation(using: .png, properties: [:])!
 }
