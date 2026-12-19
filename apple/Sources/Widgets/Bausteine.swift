@@ -12,14 +12,15 @@ extension Color {
     init(_ rgb: (Double, Double, Double)) { self.init(red: rgb.0, green: rgb.1, blue: rgb.2) }
 }
 
-/// Logo des Paketdienstes: ruhige neutrale Kachel mit Name – der Dienst ist am Namen zu erkennen, nicht an Signalfarben
+/// Logo des Paketdienstes: Name auf seiner Hausfarbe (DHL gelb, Hermes blau …), als abgerundetes Quadrat
 struct DienstLogo: View {
     let dienst: String
     var groesse: CGFloat = 40
 
     var body: some View {
+        let f = Dienst.farben(dienst)
         RoundedRectangle(cornerRadius: groesse * 0.26, style: .continuous)
-            .fill(Color.primary.opacity(0.07))
+            .fill(Color(f.hintergrund))
             .frame(width: groesse, height: groesse)
             .overlay {
                 VStack(spacing: groesse * 0.02) {
@@ -31,7 +32,7 @@ struct DienstLogo: View {
                         .lineLimit(1)
                         .minimumScaleFactor(0.5)
                 }
-                .foregroundStyle(Color.primary.opacity(0.7))
+                .foregroundStyle(Color(f.schrift))
                 .padding(groesse * 0.06)
             }
             .accessibilityLabel(Dienst.name(dienst))
