@@ -5,31 +5,59 @@
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="#4FD1FF"/><stop offset="0.55" stop-color="#3478F6"/><stop offset="1" stop-color="#4B3BE0"/>
     </linearGradient>
-    <radialGradient id="glanz" cx="0.3" cy="0.15" r="0.7">
-      <stop offset="0" stop-color="#fff" stop-opacity="0.35"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    <radialGradient id="glanz" cx="0.28" cy="0.12" r="0.75">
     </radialGradient>
-    <linearGradient id="box" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#FFD23F"/><stop offset="1" stop-color="#FFA41B"/>
-    </linearGradient>
-    <linearGradient id="deckel" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#FFE27A"/><stop offset="1" stop-color="#FFC530"/>
-    </linearGradient>
-    <filter id="schatten" x="-20%" y="-20%" width="140%" height="150%">
-      <feDropShadow dx="0" dy="24" stdDeviation="28" flood-color="#1B1F6B" flood-opacity="0.35"/>
+    <linearGradient id="vorn" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFD54A"/><stop offset="1" stop-color="#FFA820"/></linearGradient>
+    <linearGradient id="seite" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F2B01E"/><stop offset="1" stop-color="#D98A0B"/></linearGradient>
+    <linearGradient id="innen" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#A9620A"/><stop offset="1" stop-color="#C77D12"/></linearGradient>
+    <linearGradient id="klappe" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE48A"/><stop offset="1" stop-color="#FFC93A"/></linearGradient>
+    <filter id="schatten" x="-30%" y="-30%" width="160%" height="170%">
+      <feDropShadow dx="0" dy="28" stdDeviation="30" flood-color="#1B1F6B" flood-opacity="0.38"/>
+    </filter>
+    <filter id="weich" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#5A3A00" flood-opacity="0.3"/>
     </filter>
   </defs>
   <rect width="1024" height="1024" fill="url(#bg)"/>
   <rect width="1024" height="1024" fill="url(#glanz)"/>
-  <!-- Brief, schaut schräg aus dem Paket -->
-  <g filter="url(#schatten)" transform="rotate(-7 512 380)">
-    <rect x="322" y="230" width="380" height="270" rx="36" fill="#fff"/>
-    <path d="M346 258 L512 370 L678 258" fill="none" stroke="#3478F6" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Funkeln -->
+  <g fill="#fff">
+    <path d="M190 210 l14 38 l38 14 l-38 14 l-14 38 l-14 -38 l-38 -14 l38 -14z" opacity="0.9"/>
+    <path d="M850 190 l9 24 l24 9 l-24 9 l-9 24 l-9 -24 l-24 -9 l24 -9z" opacity="0.75"/>
+    <circle cx="880" cy="330" r="10" opacity="0.6"/>
   </g>
-  <!-- Paket -->
-  <g filter="url(#schatten)">
-    <rect x="232" y="478" width="560" height="330" rx="64" fill="url(#box)"/>
-    <rect x="200" y="430" width="624" height="120" rx="48" fill="url(#deckel)"/>
-    <rect x="472" y="430" width="80" height="378" fill="#fff" fill-opacity="0.55"/>
+  <g filter="url(#schatten)" stroke-linejoin="round">
+    <!-- Innenraum (Öffnung oben) -->
+    <path d="M150 500 L660 500 L860 410 L350 410 Z" fill="url(#innen)" stroke="#A9620A" stroke-width="24"/>
+    <!-- hintere Klappen -->
+    <path d="M350 410 L860 410 L800 300 L300 300 Z" fill="#F0B42C" stroke="#F0B42C" stroke-width="24"/>
+    <!-- Brief, steckt im Paket -->
+    <g transform="rotate(-6 520 400)" filter="url(#weich)">
+      <rect x="290" y="180" width="460" height="320" rx="34" fill="#fff"/>
+      <path d="M314 210 L520 350 L726 210" fill="none" stroke="#3478F6" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+    <!-- Seite -->
+    <path d="M660 500 L860 410 L860 790 L660 880 Z" fill="url(#seite)" stroke="#D98A0B" stroke-width="24"/>
+    <!-- Vorderseite -->
+    <path d="M150 500 L660 500 L660 880 L150 880 Z" fill="url(#vorn)" stroke="#FFB52E" stroke-width="24"/>
+    <!-- vordere Klappen, nach außen geklappt -->
+    <path d="M150 500 L660 500 L620 600 L90 600 Z" fill="url(#klappe)" stroke="#FFD452" stroke-width="24"/>
+    <path d="M660 500 L860 410 L930 500 L730 590 Z" fill="#FFCE45" stroke="#FFCE45" stroke-width="24"/>
   </g>
+  <!-- Klebeband -->
+  <path d="M370 600 L440 600 L440 880 L370 880 Z" fill="#fff" opacity="0.45"/>
+  <!-- Etikett mit Strichcode -->
+  <g>
+    <rect x="470" y="660" width="160" height="170" rx="18" fill="#fff"/>
+    <rect x="492" y="684" width="116" height="14" rx="7" fill="#3478F6"/>
+    <rect x="492" y="710" width="80" height="12" rx="6" fill="#C9D3E6"/>
+    <g fill="#2A2F45">
+      <rect x="492" y="744" width="8" height="64"/><rect x="508" y="744" width="4" height="64"/><rect x="520" y="744" width="10" height="64"/>
+      <rect x="538" y="744" width="4" height="64"/><rect x="550" y="744" width="8" height="64"/><rect x="566" y="744" width="4" height="64"/>
+      <rect x="578" y="744" width="10" height="64"/><rect x="596" y="744" width="6" height="64"/>
+    </g>
+  </g>
+  <!-- Glanzkante -->
+  <path d="M170 620 L170 860" stroke="#fff" stroke-opacity="0.35" stroke-width="10" stroke-linecap="round"/>
   </g>
 </svg>
