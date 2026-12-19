@@ -25,7 +25,9 @@ final class AmazonKonto: NSObject, WKNavigationDelegate {
         ansicht = w
         defer { ansicht = nil }
         guard await laden(w, Self.bestellungen) else { return .fehler }
-        if Self.istAnmeldung(w.url) { return .abgemeldet }
+        // Amazon leitet manchmal erst per Skript zur Anmeldung weiter – kurz warten, dann prüfen
+        try? await Task.sleep(nanoseconds: 1_500_000_000)
+        if Self.istAnmeldung(w.url) || (try? await w.evaluateJavaScript(Self.angemeldetSkript)) as? Bool != true { return .abgemeldet }
         guard let text = try? await w.callAsyncJavaScript(Self.listeSkript, arguments: [:], contentWorld: .defaultClient) as? String,
               var liste = try? JSONDecoder().decode([Amazon.Lieferung].self, from: Data(text.utf8)) else { return .fehler }
         // Sendungsverfolgung nur für offene Lieferungen (höchstens 6 – jede Seite dauert ein paar Sekunden)
@@ -49,7 +51,16 @@ final class AmazonKonto: NSObject, WKNavigationDelegate {
         }
     }
 
-    static func istAnmeldung(_ u: URL?) -> Bool { (u?.path ?? "").contains("/ap/") }
+    /// Anmeldeseiten: alt /ap/signin, neu /ax/claim/…
+    static func istAnmeldung(_ u: URL?) -> Bool { let p = u?.path ?? ""; return p.contains("/ap/") || p.contains("/ax/") }
+
+    /// Steht die Seite wirklich als angemeldete Bestellübersicht da (Bestellungen oder „Abmelden“ und kein Anmeldefeld)?
+    static let angemeldetSkript = """
+    (() => {
+      if (document.querySelector('input[type=password], #ap_email, input[name=email]')) return false;
+      return !!document.querySelector('.order-card, .js-order-card, .a-box-group.order, #ordersContainer, .your-orders-content-container, #nav-item-signout, a[href*="signout"]');
+    })()
+    """
 
     /// Bestellkarten → [{bestellung, artikel, status, verfolgen}] (eine je Lieferung)
     static let listeSkript = """
@@ -67,7 +78,7 @@ final class AmazonKonto: NSObject, WKNavigationDelegate {
         const titel = [...b.querySelectorAll('.yohtmlc-product-title, a[href*="/dp/"], a[href*="/gp/product/"]')]
           .map(a => (a.innerText || '').trim()).filter(x => x.length > 3);
         const v = [...b.querySelectorAll('a')].find(a => /progress-tracker|ship-track/.test(a.href) || /Lieferung verfolgen|Sendung verfolgen/i.test(a.innerText));
-        aus.push({ bestellung: m[0], artikel: (titel[0] || '').slice(0, 60), status: status.replace(/\\s+/g, ' '), verfolgen: v ? v.href : '' });
+        aus.push({ bestellung: m[0], artikel: (titel[0] || '').slice(0, 60), status: status.replace(/\\s+/g, ' '), verfolgen: v ? v.href : '', genauer: '', nummer: '', dienst: '' });
       }
     }
     return JSON.stringify(aus);
@@ -102,17 +113,17 @@ struct AmazonAnmeldung: View {
     @Environment(\.dismiss) private var schliessen
 
     var body: some View {
-        NavigationStack {
-            AmazonWeb(fertig: { fertig(); schliessen() })
-                .navigationTitle(T("Bei Amazon anmelden"))
-                #if os(iOS)
-                .navigationBarTitleDisplayMode(.inline)
-                #endif
-                .toolbar { ToolbarItem(placement: .cancellationAction) { Button(T("Abbrechen")) { schliessen() } } }
-        }
-        #if os(macOS)
-        .frame(minWidth: 520, minHeight: 680)
-        #endif
+        // erst zurück, dann melden – nicht mitten im Rückruf der Web-Ansicht die Ansicht abbauen
+        AmazonWeb(fertig: { DispatchQueue.main.async { schliessen(); fertig() } })
+            .navigationTitle(T("Bei Amazon anmelden"))
+            // falls die Erkennung nicht anspringt: von Hand fertig melden (der nächste Abruf zeigt, ob es geklappt hat)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button(T("Fertig")) { schliessen(); fertig() } } }
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            #if os(macOS)
+            .frame(minWidth: 480, minHeight: 600)
+            #endif
     }
 }
 
@@ -145,11 +156,15 @@ private final class Beobachter: NSObject, WKNavigationDelegate {
         return w
     }
 
-    // angemeldet = die Bestellübersicht ist offen (nicht mehr die Anmeldeseite)
+    // angemeldet = die Bestellübersicht ist da – nicht schon an der Adresse erkennen: Amazon zeigt sie kurz und leitet dann zur Anmeldung
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-        guard !gemeldet, let u = webView.url, !AmazonKonto.istAnmeldung(u),
-              u.path.contains("order-history") || u.path.contains("your-orders") else { return }
-        gemeldet = true
-        fertig()
+        guard !gemeldet, let u = webView.url, !AmazonKonto.istAnmeldung(u) else { return }
+        Task { @MainActor [weak self, weak webView] in
+            try? await Task.sleep(nanoseconds: 1_500_000_000)
+            guard let self, let webView, !self.gemeldet, webView.url == u, !webView.isLoading,
+                  (try? await webView.evaluateJavaScript(AmazonKonto.angemeldetSkript)) as? Bool == true else { return }
+            self.gemeldet = true
+            self.fertig()
+        }
     }
 }
