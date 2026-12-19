@@ -26,6 +26,20 @@ final class AmazonTests: XCTestCase {
         XCTAssertEqual(Amazon.tag("Versandt", jetzt: jetzt, kalender: k), "")
     }
 
+    func testFensterUndHalt() {
+        XCTAssertEqual(Amazon.fenster("Zustellung heute\n14:45 - 17:45\nAlle Bestellungen"), "14:45–17:45")
+        XCTAssertEqual(Amazon.fenster("Ankunft morgen"), "")
+        XCTAssertEqual(Amazon.halt("Aktualisiert vor 10 Sekunden Du bist der nächste Halt"), T("Du bist der nächste Halt"))
+        XCTAssertEqual(Amazon.halt("Noch 4 Stopps entfernt"), T("Noch %1 Stopps", "4"))
+        XCTAssertEqual(Amazon.halt("Nur noch 4 Zustellstopps"), "", "DHL-Text nicht als Amazon-Stopps lesen")
+        var liste = DirektListe()
+        var l = Amazon.Lieferung(bestellung: "302-1234567-7654321", artikel: "Bürste", status: "Zustellung heute", genauer: "Du bist der nächste Halt")
+        l.fenster = "14:45–17:45"
+        Amazon.uebernehmen([l], in: &liste, jetzt: jetzt, kalender: k)
+        XCTAssertEqual(liste.sendungen[0].zeitfenster, "14:45–17:45")
+        XCTAssertEqual(liste.sendungen[0].stand, "heute")
+    }
+
     func testUebernehmen() {
         var liste = DirektListe()
         let l = [Amazon.Lieferung(bestellung: "302-1234567-7654321", artikel: "Bilderrahmen", status: "Ankunft heute",

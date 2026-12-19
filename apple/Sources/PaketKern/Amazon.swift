@@ -17,6 +17,8 @@ public enum Amazon {
         public var verfolgen: String = ""
         /// Zustellcode (Einmalpasswort), falls Amazon die Lieferung nur gegen Code herausgibt
         public var code: String = ""
+        /// Zeitfenster aus der Sendungsverfolgung („14:45–17:45“; die Liste kennt es nicht)
+        public var fenster: String?
 
         public init(bestellung: String, artikel: String, status: String, genauer: String = "", nummer: String = "", dienst: String = "", verfolgen: String = "", code: String = "") {
             self.bestellung = bestellung; self.artikel = artikel; self.status = status; self.genauer = genauer
@@ -34,6 +36,21 @@ public enum Amazon {
         if hat("heute", "in zustellung", "zusteller", "wird zugestellt") { return (3, false) }
         if hat("versandt", "versendet", "unterwegs", "ankunft", "lieferstation", "verteilzentrum", "transport", "verspätet") { return (2, false) }
         return (1, false)
+    }
+
+    /// Zeitfenster aus der Sendungsverfolgung: „Zustellung heute 14:45 - 17:45“ → "14:45–17:45" (sonst "")
+    public static func fenster(_ text: String) -> String {
+        let muster = #"(?:Zustellung|Ankunft|Lieferung|Zeitfenster)[^0-9]{0,40}?(\d{1,2}:\d{2})\s*[-–]\s*(\d{1,2}:\d{2})"#
+        guard let r = text.range(of: muster, options: [.regularExpression, .caseInsensitive]) else { return "" }
+        let zeiten = text[r].components(separatedBy: CharacterSet(charactersIn: "0123456789:").inverted).filter { $0.contains(":") }.suffix(2)
+        return zeiten.count == 2 ? zeiten.joined(separator: "–") : ""
+    }
+
+    /// Live-Stopps am Zustelltag: „Du bist der nächste Halt“, „3 Stopps entfernt“ (sonst "")
+    public static func halt(_ text: String) -> String {
+        if text.range(of: #"nächste[rn]? (Halt|Stopp)"#, options: [.regularExpression, .caseInsensitive]) != nil { return T("Du bist der nächste Halt") }
+        if let r = text.range(of: #"\b\d{1,3}\s+(Stopps|Halte)\b"#, options: .regularExpression) { return T("Noch %1 Stopps", String(text[r].prefix { $0.isNumber })) }
+        return ""
     }
 
     /// Zustellcode aus dem Text der Seite: „Einmalpasswort für die Lieferung: 123456“, „Dein Zustellcode lautet 1234“, „OTP: …“
@@ -108,6 +125,7 @@ public enum Amazon {
             // ab „versandt“ ein Ereignis, damit die Etappe weiterspringt (Stufe 2 braucht einen Verlauf) – nur bei neuem Text
             if s >= 2, neu.ereignisse.first?.text != text { neu.ereignisse.insert(Ereignis(zeit: jetzt, text: text), at: 0) }
             neu.anbieter = "Amazon-Konto"
+            if s == 3, let f = l.fenster ?? teile.compactMap(\.fenster).first, !f.isEmpty { neu.zeitfenster = f }
             neu.zustellcode = s < 4 ? (teile.map(\.code).first { !$0.isEmpty } ?? neu.zustellcode) : ""
             if neu != liste.sendungen[i] { neu.datum = jetzt; liste.sendungen[i] = neu; geaendert = true }
         }

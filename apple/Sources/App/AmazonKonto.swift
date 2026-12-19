@@ -39,6 +39,11 @@ final class AmazonKonto: UnsichtbareWebAnsicht {
                   let t = try? await w.callAsyncJavaScript(Self.verfolgenSkript, arguments: [:], contentWorld: .defaultClient) as? String,
                   let j = try? JSONDecoder().decode([String: String].self, from: Data(t.utf8)) else { continue }
             liste[i].genauer = j["genauer"] ?? ""
+            let seite = j["seite"] ?? ""
+            liste[i].fenster = Amazon.fenster(seite)
+            // „Du bist der nächste Halt“ sagt mehr als der Status darunter
+            let halt = Amazon.halt(seite)
+            if !halt.isEmpty { liste[i].genauer = halt }
             liste[i].nummer = j["nummer"] ?? ""
             liste[i].dienst = j["dienst"] ?? ""
             if liste[i].code.isEmpty { liste[i].code = Amazon.code(j["seite"] ?? "") }

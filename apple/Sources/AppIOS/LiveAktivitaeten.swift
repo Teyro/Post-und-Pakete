@@ -28,7 +28,7 @@ enum LiveAktivitaeten {
     }
 
     static func zustand(_ s: Sendung) -> PaketAktivitaet.ContentState {
-        .init(stand: s.stand, standText: s.zumAbholen && !s.abholort.isEmpty ? s.abholort : Texte.stand(s), stufe: s.stufe,
+        .init(stand: s.stand, standText: s.zumAbholen && !s.abholort.isEmpty ? s.abholort : Amazon.halt(s.statusText).isEmpty ? Texte.stand(s) : Amazon.halt(s.statusText), stufe: s.stufe,
               zeitfenster: s.zeitfenster, abholcode: s.code ?? "", zustell: s.code != nil && !s.zumAbholen)
     }
 }
