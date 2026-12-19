@@ -8,15 +8,12 @@ import PaketKern
 /// nirgends öffentlich abfragen – darum dieser Weg.
 /// shortcut: liest die Seiten von amazon.de (Klassen + sichtbarer Text) – baut Amazon sie um, bleibt es still beim letzten Stand.
 @MainActor
-final class AmazonKonto: NSObject, WKNavigationDelegate {
+final class AmazonKonto: UnsichtbareWebAnsicht {
     static let bestellungen = URL(string: "https://www.amazon.de/gp/css/order-history")!
     /// Desktop-Seite: auf dem iPhone liefert Amazon sonst eine andere (mobile) Bestellübersicht
     static let desktop = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15"
 
     enum Ergebnis { case ok([Amazon.Lieferung]), abgemeldet, fehler }
-
-    private var ansicht: WKWebView?
-    private var geladen: CheckedContinuation<Bool, Never>?
 
     func holen() async -> Ergebnis {
         let w = WKWebView(frame: CGRect(x: 0, y: 0, width: 1200, height: 900), configuration: WKWebViewConfiguration())
@@ -47,13 +44,6 @@ final class AmazonKonto: NSObject, WKNavigationDelegate {
             if liste[i].code.isEmpty { liste[i].code = Amazon.code(j["seite"] ?? "") }
         }
         return .ok(liste)
-    }
-
-    private func laden(_ w: WKWebView, _ u: URL) async -> Bool {
-        await withCheckedContinuation { (c: CheckedContinuation<Bool, Never>) in
-            geladen = c
-            w.load(URLRequest(url: u, timeoutInterval: 25))
-        }
     }
 
     /// Anmeldeseiten: alt /ap/signin, neu /ax/claim/…
@@ -107,9 +97,6 @@ final class AmazonKonto: NSObject, WKNavigationDelegate {
         await s.removeData(ofTypes: typen, for: records.filter { $0.displayName.contains("amazon") })
     }
 
-    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { geladen?.resume(returning: true); geladen = nil }
-    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) { geladen?.resume(returning: false); geladen = nil }
-    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) { geladen?.resume(returning: false); geladen = nil }
 }
 
 /// Sichtbare Anmeldung bei amazon.de (mit Zwei-Faktor, „Angemeldet bleiben“) – schließt sich, sobald die Bestellübersicht da ist

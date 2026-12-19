@@ -7,7 +7,7 @@ import PaketKern
 /// darum läuft sie in einer unsichtbaren Web-Ansicht auf dhl.de selbst.
 /// shortcut: hängt an der internen Schnittstelle von dhl.de (/int-verfolgen/data/shipment) – ändert DHL sie, bleibt es still beim Stand ohne PLZ.
 @MainActor
-final class DHLMitPLZ: NSObject, WKNavigationDelegate {
+final class DHLMitPLZ: UnsichtbareWebAnsicht {
     struct Mehr: Codable, Hashable {
         var absender = ""
         var empfaenger = ""
@@ -19,9 +19,6 @@ final class DHLMitPLZ: NSObject, WKNavigationDelegate {
         var live = ""
         var liveZeit: Date?
     }
-
-    private var ansicht: WKWebView?
-    private var geladen: CheckedContinuation<Bool, Never>?
 
     /// Gemerkte Ergebnisse (Sendungsnummer → Mehr), damit die Ansicht sofort etwas zeigt
     static func gemerkt(_ nummer: String) -> Mehr? {
@@ -39,11 +36,7 @@ final class DHLMitPLZ: NSObject, WKNavigationDelegate {
         ansicht = w
         defer { ansicht = nil }
         guard let start = URL(string: "https://www.dhl.de/de/privatkunden/dhl-sendungsverfolgung.html") else { return nil }
-        let ok = await withCheckedContinuation { (c: CheckedContinuation<Bool, Never>) in
-            geladen = c
-            w.load(URLRequest(url: start, timeoutInterval: 20))
-        }
-        guard ok else { return nil }
+        guard await laden(w, start, frist: 20) else { return nil }
         // dem Bot-Schutz der Seite kurz Zeit lassen
         try? await Task.sleep(nanoseconds: 1_500_000_000)
         let skript = """
@@ -113,6 +106,23 @@ final class DHLMitPLZ: NSObject, WKNavigationDelegate {
             if !t.isEmpty { return t }
         }
         return ""
+    }
+
+}
+
+/// Unsichtbare Web-Ansicht, die eine Seite lädt und wartet, bis sie da ist (DHL mit PLZ, Amazon-Konto)
+@MainActor
+class UnsichtbareWebAnsicht: NSObject, WKNavigationDelegate {
+    var ansicht: WKWebView?
+    private var geladen: CheckedContinuation<Bool, Never>?
+
+    /// Seite laden; true, sobald sie fertig ist, false bei Fehler oder Zeitüberschreitung
+    func laden(_ w: WKWebView, _ u: URL, frist: TimeInterval = 25) async -> Bool {
+        await withCheckedContinuation { (c: CheckedContinuation<Bool, Never>) in
+            geladen?.resume(returning: false) // eine noch offene Ladung gilt als abgebrochen
+            geladen = c
+            w.load(URLRequest(url: u, timeoutInterval: frist))
+        }
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { geladen?.resume(returning: true); geladen = nil }
