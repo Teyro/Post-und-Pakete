@@ -25,6 +25,9 @@ public struct HomeAssistant: Sendable {
     public let basis: String
     public let token: String
     public var konto: String
+    /// Woher die Pakete kommen: "auto" = Paket Tracker, wenn eingerichtet, sonst Briefankündigung · "beide" = Paket Tracker zuerst,
+    /// dazu Pakete der Briefankündigung mit Nummern, die Paket Tracker nicht kennt · "briefankuendigung" = nur Briefankündigung
+    public var paketQuelle = "auto"
 
     public init(adresse: String, token: String, konto: String = "") {
         basis = Texte.adresse(adresse)
@@ -65,18 +68,25 @@ public struct HomeAssistant: Sendable {
         let (ptStand, ptFehler) = await pt
         // Paket Tracker ist da, antwortet aber gerade nicht: nicht auf die Pakete der Briefankündigung umspringen
         // (andere IDs → doppelte Mitteilungen, Widgets zeigen Altes) – lieber Fehler, der letzte Stand bleibt stehen
-        if let ptFehler, ptVorher == true { throw ptFehler }
-        if let stand = ptStand {
+        let mitPT = paketQuelle != "briefankuendigung"
+        if mitPT, let ptFehler, ptVorher == true { throw ptFehler }
+        if mitPT, let stand = ptStand {
             var u = brief ?? Uebersicht(version: 4)
             // eigene Sendungen der App („direkt“) bleiben; Pakete der Briefankündigung (aus den Postfächern, mit Besitzer je Postfach)
             // nur, wenn Paket Tracker die Nummer nicht schon kennt – sonst doppelt (andere IDs)
-            let bekannt = Set(stand.sendungen.map { $0.nummer.uppercased() }.filter { !$0.isEmpty })
-            u.sendungen = stand.sendungen + u.sendungen.filter { $0.quelle == "direkt" || (!$0.nummer.isEmpty && !bekannt.contains($0.nummer.uppercased())) }
+            u.sendungen = stand.sendungen + Self.dazu(u.sendungen, zu: stand.sendungen, beide: paketQuelle == "beide")
             if !stand.personen.isEmpty { u.personen = stand.personen }
             return u
         }
         if let brief { return brief }
         throw fehler ?? HAFehler(status: -2)
+    }
+
+    /// Was neben den Paketen aus Paket Tracker von der Briefankündigung bleibt: eigene der App („direkt“) und – bei „beide“ –
+    /// Pakete mit einer Nummer, die Paket Tracker nicht kennt (gleiche Nummer = dasselbe Paket, Paket Tracker gewinnt)
+    static func dazu(_ brief: [Sendung], zu pt: [Sendung], beide: Bool) -> [Sendung] {
+        let bekannt = Set(pt.map { $0.nummer.uppercased() }.filter { !$0.isEmpty })
+        return brief.filter { $0.quelle == "direkt" || (beide && !$0.nummer.isEmpty && !bekannt.contains($0.nummer.uppercased())) }
     }
 
     /// Sendung von Hand verfolgen; dienst "" = an der Nummer erkennen

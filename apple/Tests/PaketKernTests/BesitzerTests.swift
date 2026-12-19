@@ -14,4 +14,13 @@ final class BesitzerTests: XCTestCase {
         XCTAssertEqual(u.sendungen.map(\.besitzer), ["person.b", "all", ""])
         XCTAssertEqual(u.personen.map(\.id), ["person.a", "person.b"])
     }
+
+    /// Paket Tracker und Briefankündigung: gleiche Nummer nur einmal (Paket Tracker gewinnt), Fremdes nur bei „beide“
+    func testQuellenOhneDoppelte() {
+        let pt = [Sendung(id: "pt1", nummer: "00340434161094015902")]
+        let brief = [Sendung(id: "b1", nummer: "00340434161094015902"), Sendung(id: "b2", nummer: "302-1234567-7654321", dienst: "amazon"),
+                     Sendung(id: "b3", nummer: ""), Sendung(id: "d1", nummer: "1Z999AA10123456784", quelle: "direkt")]
+        XCTAssertEqual(HomeAssistant.dazu(brief, zu: pt, beide: true).map(\.id), ["b2", "d1"])
+        XCTAssertEqual(HomeAssistant.dazu(brief, zu: pt, beide: false).map(\.id), ["d1"])
+    }
 }

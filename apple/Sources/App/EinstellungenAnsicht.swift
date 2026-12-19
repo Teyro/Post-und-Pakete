@@ -24,10 +24,15 @@ struct EinstellungenAnsicht: View {
                     if prueft { ProgressView().controlSize(.small) }
                 }
                 if !pruefung.isEmpty { Text(pruefung).font(.callout).foregroundStyle(.secondary) }
+                Picker(T("Pakete aus"), selection: $e.paketQuelle) {
+                    Text(T("Paket Tracker, sonst Briefankündigung")).tag("auto")
+                    Text(T("Beiden (ohne Doppelte)")).tag("beide")
+                    Text(T("Nur Briefankündigung")).tag("briefankuendigung")
+                }
             } header: {
                 Text(T("Home Assistant"))
             } footer: {
-                Text(T("Das Token legst du in Home Assistant an: unten links auf deinen Namen → Sicherheit → Langlebige Zugriffstoken."))
+                Text(T("Das Token legst du in Home Assistant an: unten links auf deinen Namen → Sicherheit → Langlebige Zugriffstoken.") + "\n\n" + T("Briefe kommen immer aus der Briefankündigung. Pakete aus beiden: Paket Tracker zuerst, dazu Pakete aus den Postfächern der Briefankündigung (z. B. PGP-verschlüsselte), deren Nummer Paket Tracker nicht kennt."))
             }
 
             Section {

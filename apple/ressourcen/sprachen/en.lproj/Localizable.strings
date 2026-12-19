@@ -104,6 +104,7 @@
 "Behörde" = "Authority";
 "Bei Amazon anmelden" = "Sign in to Amazon";
 "Bei Hermes" = "With Hermes";
+"Beiden (ohne Doppelte)" = "Both (no duplicates)";
 "Beim Dienst" = "Carrier site";
 "Beim Dienst verfolgen" = "Track on carrier site";
 "Bekannte Absender" = "Known senders";
@@ -117,6 +118,7 @@
 "Briefe" = "Letters";
 "Briefe (%1)" = "Letters (%1)";
 "Briefe heute" = "Letters today";
+"Briefe kommen immer aus der Briefankündigung. Pakete aus beiden: Paket Tracker zuerst, dazu Pakete aus den Postfächern der Briefankündigung (z. B. PGP-verschlüsselte), deren Nummer Paket Tracker nicht kennt." = "Letters always come from Briefankündigung. Parcels from both: Paket Tracker first, plus parcels from the Briefankündigung mailboxes (e.g. PGP-encrypted ones) whose number Paket Tracker does not know.";
 "Briefe und Pakete" = "Letters and parcels";
 "Dafür die Integration in Home Assistant aktualisieren." = "Please update the integration in Home Assistant for this.";
 "Dafür die Integration in Home Assistant auf 1.9 aktualisieren." = "Update the Home Assistant integration to 1.9 for this.";
@@ -307,6 +309,7 @@
 "Nummer hierher ziehen oder ⌥⌘P drücken" = "Drop a number here or press ⌥⌘P";
 "Nummer kopieren" = "Copy number";
 "Nummer kopiert" = "Number copied";
+"Nur Briefankündigung" = "Briefankündigung only";
 "Nur Briefe" = "Letters only";
 "Nur meine Pakete" = "Only my parcels";
 "Nur meine Pakete zeigen" = "Show only my parcels";
@@ -322,10 +325,12 @@
 "Okt" = "Oct";
 "Paket" = "Parcel";
 "Paket hängt fest" = "Parcel stuck";
+"Paket Tracker, sonst Briefankündigung" = "Paket Tracker, otherwise Briefankündigung";
 "Paketdienst" = "Carrier";
 "Paketdienste" = "Carriers";
 "Pakete" = "Parcels";
 "Pakete (%1)" = "Parcels (%1)";
+"Pakete aus" = "Parcels from";
 "Paketschein scannen" = "Scan label";
 "Post & Pakete" = "Post & Pakete";
 "Post & Pakete (mit Einstellungen)" = "Post & Parcels (with settings)";

@@ -104,6 +104,7 @@
 "Behörde" = "Behörde";
 "Bei Amazon anmelden" = "Bei Amazon anmelden";
 "Bei Hermes" = "Bei Hermes";
+"Beiden (ohne Doppelte)" = "Beiden (ohne Doppelte)";
 "Beim Dienst" = "Beim Dienst";
 "Beim Dienst verfolgen" = "Beim Dienst verfolgen";
 "Bekannte Absender" = "Bekannte Absender";
@@ -117,6 +118,7 @@
 "Briefe" = "Briefe";
 "Briefe (%1)" = "Briefe (%1)";
 "Briefe heute" = "Briefe heute";
+"Briefe kommen immer aus der Briefankündigung. Pakete aus beiden: Paket Tracker zuerst, dazu Pakete aus den Postfächern der Briefankündigung (z. B. PGP-verschlüsselte), deren Nummer Paket Tracker nicht kennt." = "Briefe kommen immer aus der Briefankündigung. Pakete aus beiden: Paket Tracker zuerst, dazu Pakete aus den Postfächern der Briefankündigung (z. B. PGP-verschlüsselte), deren Nummer Paket Tracker nicht kennt.";
 "Briefe und Pakete" = "Briefe und Pakete";
 "Dafür die Integration in Home Assistant aktualisieren." = "Dafür die Integration in Home Assistant aktualisieren.";
 "Dafür die Integration in Home Assistant auf 1.9 aktualisieren." = "Dafür die Integration in Home Assistant auf 1.9 aktualisieren.";
@@ -307,6 +309,7 @@
 "Nummer hierher ziehen oder ⌥⌘P drücken" = "Nummer hierher ziehen oder ⌥⌘P drücken";
 "Nummer kopieren" = "Nummer kopieren";
 "Nummer kopiert" = "Nummer kopiert";
+"Nur Briefankündigung" = "Nur Briefankündigung";
 "Nur Briefe" = "Nur Briefe";
 "Nur meine Pakete" = "Nur meine Pakete";
 "Nur meine Pakete zeigen" = "Nur meine Pakete zeigen";
@@ -322,10 +325,12 @@
 "Okt" = "Okt";
 "Paket" = "Paket";
 "Paket hängt fest" = "Paket hängt fest";
+"Paket Tracker, sonst Briefankündigung" = "Paket Tracker, sonst Briefankündigung";
 "Paketdienst" = "Paketdienst";
 "Paketdienste" = "Paketdienste";
 "Pakete" = "Pakete";
 "Pakete (%1)" = "Pakete (%1)";
+"Pakete aus" = "Pakete aus";
 "Paketschein scannen" = "Paketschein scannen";
 "Post & Pakete" = "Post & Pakete";
 "Post & Pakete (mit Einstellungen)" = "Post & Pakete (mit Einstellungen)";

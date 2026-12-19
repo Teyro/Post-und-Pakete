@@ -71,7 +71,11 @@ final class Kern {
     /// Wird nach jedem Laden aufgerufen (iPhone: Live-Aktivitäten, Uhr)
     @ObservationIgnored var nachLaden: (Kern) -> Void = { _ in }
 
-    var ha: HomeAssistant { HomeAssistant(adresse: einstellungen.adresse, token: einstellungen.token, konto: einstellungen.konto) }
+    var ha: HomeAssistant {
+        var h = HomeAssistant(adresse: einstellungen.adresse, token: einstellungen.token, konto: einstellungen.konto)
+        h.paketQuelle = einstellungen.paketQuelle
+        return h
+    }
     var verfolgung: Verfolgung { Verfolgung(schluessel: einstellungen.schluessel) }
     /// Alle Sendungen: aus Home Assistant und direkt verfolgt (gleiche Nummer nur einmal)
     var alle: [Sendung] {
@@ -811,6 +815,8 @@ final class Einstellungen {
     var autoArchiv: Bool { didSet { d.set(autoArchiv, forKey: "autoArchiv") } }
     /// Briefe mit „Infopost“/„Dialogpost“ und Werbewörtern als Werbung kennzeichnen
     var werbungKennzeichnen: Bool { didSet { d.set(werbungKennzeichnen, forKey: "werbungKennzeichnen") } }
+    /// Woher die Pakete kommen (siehe HomeAssistant.paketQuelle)
+    var paketQuelle: String { didSet { d.set(paketQuelle, forKey: "paketQuelle") } }
     /// Bei Amazon angemeldet: Bestellungen selbst holen
     var amazon: Bool { didSet { d.set(amazon, forKey: "amazon") } }
     var token: String {
@@ -852,6 +858,7 @@ final class Einstellungen {
         autoArchiv = d.bool(forKey: "autoArchiv")
         werbungKennzeichnen = d.bool(forKey: "werbungKennzeichnen")
         amazon = !vorschau && d.bool(forKey: "amazon")
+        paketQuelle = d.string(forKey: "paketQuelle") ?? "auto"
         // bis 1.0 lag der Token auf dem iPhone in den Einstellungen
         let alt = d.string(forKey: "token") ?? ""
         token = vorschau ? "" : Schluesselbund.lesen(konto: "token") ?? alt
