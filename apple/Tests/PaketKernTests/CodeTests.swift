@@ -32,4 +32,15 @@ final class CodeTests: XCTestCase {
         XCTAssertEqual(LiveAuswahl.auswahl(heute: heute, alle: alle, modus: "aus", an: ["m"], aus: []).map(\.id), ["m"])
         XCTAssertEqual(LiveAuswahl.auswahl(heute: heute, alle: alle, modus: "alle", an: [], aus: ["o"]).map(\.id), ["c"])
     }
+
+    func testBestellnummernNichtAbfragen() async {
+        XCTAssertTrue(Dienst.istBestellnummer("302-1234567-7654321"))
+        XCTAssertFalse(Dienst.istBestellnummer("TBA301234567890"))
+        var l = DirektListe()
+        l.hinzufuegen(nummer: "302-1234567-7654321", dienst: "amazon", name: "x")
+        var k = Schluessel(); k.ship24 = "x"; k.oeffentlich = false
+        // ohne Netz: käme eine Abfrage zustande, gäbe es einen Fehler-Eintrag – hier darf gar nichts passieren
+        let aenderungen = await l.aktualisieren(Verfolgung(schluessel: k))
+        XCTAssertTrue(aenderungen.isEmpty)
+    }
 }

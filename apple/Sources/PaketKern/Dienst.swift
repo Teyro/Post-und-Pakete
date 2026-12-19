@@ -32,6 +32,11 @@ public enum Dienst {
         return ""
     }
 
+    /// Amazon-Bestellnummer („302-1234567-7654321“) – kein Paketdienst kann sie verfolgen
+    public static func istBestellnummer(_ nummer: String) -> Bool {
+        nummer.range(of: "^[0-9]{3}-[0-9]{7}-[0-9]{7}$", options: .regularExpression) != nil
+    }
+
     /// Sieht der Text wie eine Sendungsnummer aus? (für „Aus der Zwischenablage“)
     public static func nummerIn(_ text: String) -> String? {
         let muster = "TBA[0-9]{9,14}|[0-9]{3}-[0-9]{7}-[0-9]{7}|DE[0-9]{10}|JJD[0-9]{12,20}|1Z[0-9A-Z]{16}|H[0-9A-Z]{19}|[0-9]{11,20}"
@@ -48,7 +53,7 @@ public enum Dienst {
         case "gls": adresse = "https://gls-group.com/DE/de/paketverfolgung?match=\(n)"
         case "ups": adresse = "https://www.ups.com/track?loc=de_DE&tracknum=\(n)"
         // track.amazon.de gibt es nicht (mehr) – Bestellnummer → Bestelldetails, sonst die Bestellübersicht
-        case "amazon": adresse = nummer.range(of: "^[0-9]{3}-[0-9]{7}-[0-9]{7}$", options: .regularExpression) != nil
+        case "amazon": adresse = istBestellnummer(nummer)
             ? "https://www.amazon.de/gp/your-account/order-details?orderID=\(nummer)" : "https://www.amazon.de/gp/css/order-history"
         default: adresse = "https://www.dhl.de/de/privatkunden/pakete-empfangen/verfolgen.html?piececode=\(n)"
         }

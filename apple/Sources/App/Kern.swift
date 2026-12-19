@@ -197,7 +197,7 @@ final class Kern {
             var liste = direkt
             let vorherIds = Set(liste.sendungen.map(\.id))
             // Sendungen aus Home Assistant ohne Verlauf selbst mitverfolgen (z. B. DHL ohne Schlüssel in Home Assistant)
-            for s in (daten?.sendungen ?? []).prefix(30) where s.ereignisse.isEmpty && !s.fertig && !s.nummer.isEmpty && !archiv.enthaelt(s)
+            for s in (daten?.sendungen ?? []).prefix(30) where s.ereignisse.isEmpty && !s.fertig && !s.nummer.isEmpty && !Dienst.istBestellnummer(s.nummer) && !archiv.enthaelt(s)
                 && !liste.sendungen.contains(where: { $0.nummer == s.nummer.uppercased() }) && !verfolgung.moeglich(s.dienst).isEmpty {
                 liste.hinzufuegen(nummer: s.nummer, dienst: s.dienst, name: s.name.isEmpty ? s.absender : s.name, ruecksendung: s.ruecksendung)
             }
@@ -230,7 +230,8 @@ final class Kern {
         amazonZeit = Date()
         switch await AmazonKonto().holen() {
         case .ok(let l):
-            let ohne = archiv.nummern.union(liste.sendungen.filter { archiv.enthaelt($0) }.map(\.nummer))
+            // archivierte und von Hand gelöschte Bestellungen nicht wieder anlegen
+            let ohne = archiv.nummern.union(liste.sendungen.filter { archiv.enthaelt($0) }.map(\.nummer)).union(Self.amazonEntfernt)
             Amazon.uebernehmen(l, in: &liste, ohne: ohne)
             amazonStand = T("Zuletzt geholt: %1", Date().formatted(date: .omitted, time: .shortened))
         case .abgemeldet:
@@ -253,8 +254,18 @@ final class Kern {
     /// Je Paket: Live-Aktivität an/aus (überstimmt den Modus) und gleich abgleichen
     func liveSetzen(_ s: Sendung, _ an: Bool) {
         let e = einstellungen
+        // nur IDs behalten, die es noch gibt
+        let da = Set(alle.map(\.id))
+        e.liveAn = e.liveAn.intersection(da); e.liveAus = e.liveAus.intersection(da)
         if an { e.liveAus.remove(s.id); e.liveAn.insert(s.id) } else { e.liveAn.remove(s.id); e.liveAus.insert(s.id) }
         nachLaden(self)
+    }
+
+    /// Von Hand gelöschte Amazon-Bestellungen (Bestellnummern, die letzten 100)
+    static var amazonEntfernt: Set<String> { Set(UserDefaults.standard.stringArray(forKey: "amazonEntfernt") ?? []) }
+    private static func amazonEntfernen(_ nummer: String) {
+        let l = (UserDefaults.standard.stringArray(forKey: "amazonEntfernt") ?? []).filter { $0 != nummer } + [nummer]
+        UserDefaults.standard.set(Array(l.suffix(100)), forKey: "amazonEntfernt")
     }
 
     /// Nach der Anmeldung oder auf Knopfdruck gleich holen
@@ -388,6 +399,7 @@ final class Kern {
         let nummer = s.nummer
         // Bestellungen ohne Sendungsnummer nie über die (leere) Nummer zuordnen – sonst trifft es ein anderes Paket
         let gleich: (Sendung) -> Bool = { $0.id == s.id || (!nummer.isEmpty && $0.nummer == nummer) }
+        if s.dienst == "amazon" && Dienst.istBestellnummer(nummer) { Self.amazonEntfernen(nummer) }
         liste.sendungen.removeAll(where: gleich)
         direkt = liste
         liste.speichern()
@@ -512,6 +524,7 @@ final class Kern {
         switch e {
         case .sendung(let s):
             a.entfernen(s)
+            if s.dienst == "amazon" && Dienst.istBestellnummer(s.nummer) { Self.amazonEntfernen(s.nummer) }
             if s.manuell && s.quelle == "direkt" { var l = direkt; l.sendungen.removeAll { $0.id == s.id }; direkt = l; l.speichern() }
         case .brief(let b): a.entfernen(b)
         }
