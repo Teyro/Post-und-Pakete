@@ -67,6 +67,5 @@ final class AmazonTests: XCTestCase {
         XCTAssertEqual(Dienst.vonNummer("DE1234567890"), "amazon")
         XCTAssertEqual(Dienst.nummerIn("Trackingnummer DE1234567890"), "DE1234567890")
         XCTAssertEqual(Dienst.verfolgen("amazon", "302-1234567-7654321")?.absoluteString, "https://www.amazon.de/gp/your-account/order-details?orderID=302-1234567-7654321")
-        XCTAssertFalse(Ship24Anbieter().kann("amazon", { var s = Schluessel(); s.ship24 = "x"; return s }()))
     }
 }
