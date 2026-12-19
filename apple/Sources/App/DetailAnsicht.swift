@@ -29,7 +29,7 @@ struct DetailAnsicht: View {
                 kopf
                 if let live = kern.mehr[sendung.nummer]?.live, !live.isEmpty, !sendung.fertig, sendung.stand != "abholbereit" { LiveKarte(text: live, zeit: kern.mehr[sendung.nummer]?.liveZeit) }
                 if !sendung.zoll.isEmpty && !sendung.fertig {
-                    HinweisKarte(symbol: "eurosign.circle.fill", farbe: .orange, titel: T("Zoll %1", sendung.zoll),
+                    HinweisKarte(symbol: "eurosign.circle.fill", farbe: .secondary, titel: T("Zoll %1", sendung.zoll),
                                  text: sendung.zollBar ? T("Bitte bar bereithalten – der Bote kassiert an der Tür.") : T("Wird bei der Zustellung fällig."))
                 }
                 if let tage = Hinweise.stocktSeit(sendung) {
@@ -131,7 +131,7 @@ struct DetailAnsicht: View {
                 DienstLogo(dienst: s.dienst, groesse: 58)
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 6) {
-                        if s.ruecksendung { Etikett(text: T("Rücksendung"), farbe: .purple) }
+                        if s.ruecksendung { Etikett(text: T("Rücksendung"), farbe: .secondary) }
                         Text(s.dienstName).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
                         if fragt { ProgressView().controlSize(.mini) }
                     }
@@ -150,7 +150,7 @@ struct DetailAnsicht: View {
             }
         }
         .padding(16)
-        .glasKarte(Dienst.farbe(s.dienst), radius: 22)
+        .glasKarte(radius: 22)
     }
 
     /// Abholcode, oder ein Foto (z. B. QR-Code fürs Rücksendeetikett) bei Rücksendungen und zum Abholen
@@ -402,7 +402,7 @@ struct AbholKarte: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Label(T("Zur Abholung bereit"), systemImage: "shippingbox.and.arrow.backward").font(.headline).foregroundStyle(.orange)
+            Label(T("Zur Abholung bereit"), systemImage: "shippingbox.and.arrow.backward").font(.headline).foregroundStyle(Color.accentColor)
             if !sendung.abholcode.isEmpty {
                 HStack(alignment: .firstTextBaseline) {
                     VStack(alignment: .leading, spacing: 2) {
@@ -431,7 +431,7 @@ struct AbholKarte: View {
             }
             if let ziel {
                 Map(initialPosition: .region(MKCoordinateRegion(center: ziel, latitudinalMeters: 900, longitudinalMeters: 900))) {
-                    Marker(sendung.abholort.isEmpty ? T("Abholstelle") : sendung.abholort, systemImage: "shippingbox.fill", coordinate: ziel).tint(.orange)
+                    Marker(sendung.abholort.isEmpty ? T("Abholstelle") : sendung.abholort, systemImage: "shippingbox.fill", coordinate: ziel).tint(Color.accentColor)
                 }
                 .frame(height: 170)
                 .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
@@ -439,11 +439,10 @@ struct AbholKarte: View {
             if !sendung.abholadresse.isEmpty {
                 Button { route() } label: { Label(T("Route zur Abholstelle"), systemImage: "arrow.triangle.turn.up.right.diamond.fill").frame(maxWidth: .infinity) }
                     .buttonStyle(.borderedProminent)
-                    .tint(.orange)
             }
         }
         .padding()
-        .background(Color.orange.opacity(0.1), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         .task(id: sendung.abholadresse) {
             guard !sendung.abholadresse.isEmpty else { return }
             ziel = await Orte.koordinate(sendung.abholadresse)
@@ -488,7 +487,7 @@ struct RueckgabeKarte: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: "arrow.uturn.backward.circle.fill").font(.title2).foregroundStyle(.purple)
+            Image(systemName: "arrow.uturn.backward.circle.fill").font(.title2).foregroundStyle(.secondary)
             VStack(alignment: .leading, spacing: 2) {
                 Text(T("Rückgabe bis %1", Texte.kurzTag(bis))).font(.headline)
                 Text(T("Rücksendefrist laut Shop (ohne Gewähr)")).font(.caption).foregroundStyle(.secondary)
@@ -497,7 +496,7 @@ struct RueckgabeKarte: View {
             Button(T("Erinnern")) { Task { await kern.rueckgabeErinnern(sendung, bis: bis) } }.buttonStyle(.bordered)
         }
         .padding()
-        .background(Color.purple.opacity(0.08), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 }
 
@@ -533,7 +532,7 @@ struct TerminZeile: View {
             } else {
                 Image(systemName: sendung.fertig ? "checkmark.circle.fill" : sendung.problem ? "exclamationmark.triangle.fill" : sendung.stand == "abholbereit" ? "building.2.fill" : "shippingbox.fill")
                     .font(.system(size: 26))
-                    .foregroundStyle(sendung.fertig ? Color.green : farbe == .secondary ? Color.accentColor : farbe)
+                    .foregroundStyle(sendung.fertig ? Color.secondary : farbe == .secondary ? Color.accentColor : farbe)
                     .frame(width: 48, height: 50)
                 Text(Texte.stand(sendung)).font(.headline).foregroundStyle(farbe == .secondary ? Color.primary : farbe)
             }

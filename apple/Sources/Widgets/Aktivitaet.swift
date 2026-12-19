@@ -53,7 +53,7 @@ struct PaketAktivitaetWidget: Widget {
                 }
                 DynamicIslandExpandedRegion(.bottom) { StufenBalken(stufe: k.state.stufe).padding(.horizontal, 6) }
             } compactLeading: {
-                Image(systemName: "shippingbox.fill").foregroundStyle(Color(Dienst.farben(k.attributes.dienst).hintergrund))
+                Image(systemName: "shippingbox.fill").foregroundStyle(Color.accentColor)
             } compactTrailing: {
                 Text(!k.state.abholcode.isEmpty ? k.state.abholcode : k.state.stand == "abholbereit" ? T("Abholen") : k.state.zeitfenster.isEmpty ? T("Heute") : k.state.zeitfenster)
                     .font(.caption2.weight(.semibold))

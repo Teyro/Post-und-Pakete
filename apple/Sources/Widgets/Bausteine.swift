@@ -12,15 +12,14 @@ extension Color {
     init(_ rgb: (Double, Double, Double)) { self.init(red: rgb.0, green: rgb.1, blue: rgb.2) }
 }
 
-/// Logo des Paketdienstes: Name auf seiner Farbe, als abgerundetes Quadrat
+/// Logo des Paketdienstes: ruhige neutrale Kachel mit Name – der Dienst ist am Namen zu erkennen, nicht an Signalfarben
 struct DienstLogo: View {
     let dienst: String
     var groesse: CGFloat = 40
 
     var body: some View {
-        let f = Dienst.farben(dienst)
         RoundedRectangle(cornerRadius: groesse * 0.26, style: .continuous)
-            .fill(Color(f.hintergrund).gradient)
+            .fill(Color.primary.opacity(0.07))
             .frame(width: groesse, height: groesse)
             .overlay {
                 VStack(spacing: groesse * 0.02) {
@@ -32,7 +31,7 @@ struct DienstLogo: View {
                         .lineLimit(1)
                         .minimumScaleFactor(0.5)
                 }
-                .foregroundStyle(Color(f.schrift))
+                .foregroundStyle(Color.primary.opacity(0.7))
                 .padding(groesse * 0.06)
             }
             .accessibilityLabel(Dienst.name(dienst))
@@ -45,7 +44,7 @@ struct Fortschritt: View {
     var hoehe: CGFloat = 5
 
     var body: some View {
-        let farbe: Color = sendung.problem ? .orange : sendung.stufe == 4 ? .green : Dienst.farbe(sendung.dienst)
+        let farbe: Color = sendung.problem ? .red : sendung.stufe == 4 ? .secondary : Dienst.farbe(sendung.dienst)
         HStack(spacing: 3) {
             ForEach(1...4, id: \.self) { i in
                 Capsule()
@@ -73,10 +72,10 @@ struct Etikett: View {
     }
 }
 
-/// Farbe der Standzeile: heute blau, abholbereit orange, Problem rot
+/// Farbe der Standzeile: heute/abholbereit Akzent, Problem rot, sonst grau
 func standFarbe(_ s: Sendung) -> Color {
     if s.problem { return .red }
-    if s.stand == "abholbereit" { return .orange }
+    if s.stand == "abholbereit" { return .accentColor }
     if s.kommtHeute() { return .accentColor }
     return .secondary
 }
@@ -84,19 +83,8 @@ func standFarbe(_ s: Sendung) -> Color {
 // MARK: Liquid Glass und Etappen je Dienst (2.7)
 
 extension Dienst {
-    /// Farbe des Dienstes für Balken, Tönung und Etiketten: die passende iOS-Systemfarbe (passt sich hell/dunkel an
-    /// wie in den Apple-Apps); das Logo selbst bleibt in der Hausfarbe
-    static func farbe(_ d: String) -> Color {
-        switch d {
-        case "dhl": .yellow
-        case "hermes", "hes": .cyan
-        case "dpd": .red
-        case "gls": .indigo
-        case "ups": .brown
-        case "amazon": .orange
-        default: .accentColor
-        }
-    }
+    /// Farbe für Balken und Etappen: seit 3.2 für alle Dienste die eine Akzentfarbe (ruhiger als je Dienst eine Signalfarbe)
+    static func farbe(_ d: String) -> Color { .accentColor }
 }
 
 extension View {
@@ -115,7 +103,7 @@ extension View {
 struct EtappenLeiste: View {
     let sendung: Sendung
     var body: some View {
-        let f = sendung.problem ? Color.orange : sendung.stufe == 4 ? Color.green : Dienst.farbe(sendung.dienst)
+        let f = sendung.problem ? Color.red : sendung.stufe == 4 ? Color.secondary : Dienst.farbe(sendung.dienst)
         VStack(alignment: .leading, spacing: 3) {
             HStack(spacing: 2) {
                 ForEach(1...4, id: \.self) { i in
@@ -134,7 +122,7 @@ struct EtappenAnsicht: View {
     let sendung: Sendung
     var body: some View {
         let namen = Etappen.namen(sendung.dienst, abholen: sendung.stand == "abholbereit")
-        let f = sendung.stufe == 4 ? Color.green : Dienst.farbe(sendung.dienst)
+        let f = sendung.stufe == 4 ? Color.secondary : Dienst.farbe(sendung.dienst)
         let stockt = Hinweise.stocktSeit(sendung)
         VStack(alignment: .leading, spacing: 0) {
             ForEach(Array(namen.enumerated()), id: \.offset) { i, name in
@@ -187,7 +175,7 @@ struct NummerChip: View {
                 Image(systemName: "doc.on.doc").font(.caption2)
             }
             .padding(.horizontal, 10).padding(.vertical, 6)
-            .glasKarte(Dienst.farbe(sendung.dienst), radius: 12)
+            .glasKarte(radius: 12)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(T("Sendungsnummer %1 kopieren", sendung.nummer))

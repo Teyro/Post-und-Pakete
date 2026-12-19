@@ -183,7 +183,7 @@ struct KleinesWidget: View {
                     Text(T("Abholcode")).font(.system(size: 10)).foregroundStyle(.secondary)
                     Text(s.abholcode).font(.system(size: 26, weight: .bold, design: .monospaced)).minimumScaleFactor(0.6).lineLimit(1)
                     Text(s.abholort.isEmpty ? Texte.stand(s, jetzt: daten.jetzt) : s.abholort)
-                        .font(.system(size: 10, weight: .medium)).foregroundStyle(.orange).lineLimit(2)
+                        .font(.system(size: 10, weight: .medium)).foregroundStyle(Color.accentColor).lineLimit(2)
                 case .paket(let s):
                     DienstLogo(dienst: s.dienst, groesse: 42)
                     Text(s.titel).font(.system(size: 14, weight: .bold)).lineLimit(2).minimumScaleFactor(0.8)
@@ -307,8 +307,8 @@ struct AngekommenKnopf: View {
             Image(systemName: "checkmark")
                 .font(.system(size: 11, weight: .bold))
                 .frame(width: 26, height: 22)
-                .background(Color.green.opacity(0.18), in: Capsule())
-                .foregroundStyle(Color.green)
+                .background(Color.primary.opacity(0.08), in: Capsule())
+                .foregroundStyle(.secondary)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(T("Angekommen"))

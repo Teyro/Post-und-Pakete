@@ -283,10 +283,10 @@ struct SendungsListe: View {
                 Button { kern.insArchiv(b) } label: { Label(T("Ins Archiv"), systemImage: "archivebox") }
             }
             .swipeActions(edge: .trailing) {
-                Button { kern.insArchiv(b) } label: { Label(T("Archiv"), systemImage: "archivebox") }.tint(.indigo)
+                Button { kern.insArchiv(b) } label: { Label(T("Archiv"), systemImage: "archivebox") }.tint(.gray)
                 Button { Task { await kern.briefErledigt(b, !b.erledigt) } } label: {
                     b.erledigt ? Label(T("Doch nicht"), systemImage: "arrow.uturn.backward") : Label(T("Angekommen"), systemImage: "checkmark")
-                }.tint(.green)
+                }.tint(.accentColor)
             }
     }
 
@@ -295,16 +295,16 @@ struct SendungsListe: View {
             .tag(s.id)
             .contextMenu { aktionen(s) }
             .swipeActions(edge: .trailing) {
-                Button { kern.insArchiv(s) } label: { Label(T("Archiv"), systemImage: "archivebox") }.tint(.indigo)
+                Button { kern.insArchiv(s) } label: { Label(T("Archiv"), systemImage: "archivebox") }.tint(.gray)
                 if s.manuell {
                     Button(role: .destructive) { Task { await kern.entfernen(s) } } label: { Label(T("Entfernen"), systemImage: "trash") }
                 }
                 if !s.fertig {
-                    Button { Task { await kern.erledigt(s, true) } } label: { Label(T("Angekommen"), systemImage: "checkmark") }.tint(.green)
+                    Button { Task { await kern.erledigt(s, true) } } label: { Label(T("Angekommen"), systemImage: "checkmark") }.tint(.accentColor)
                 }
             }
             .swipeActions(edge: .leading) {
-                Button { neuerName = s.name; umbenennen = s } label: { Label(T("Umbenennen"), systemImage: "pencil") }.tint(.indigo)
+                Button { neuerName = s.name; umbenennen = s } label: { Label(T("Umbenennen"), systemImage: "pencil") }.tint(.gray)
             }
     }
 
@@ -443,8 +443,8 @@ struct SendungsZeile: View {
                 .opacity(sendung.fertig ? 0.6 : 1)
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 5) {
-                    if sendung.ruecksendung { Etikett(text: T("Rücksendung"), farbe: .purple) }
-                    else if sendung.ausgehend { Etikett(text: T("Ausgehend"), farbe: .purple) }
+                    if sendung.ruecksendung { Etikett(text: T("Rücksendung"), farbe: .secondary) }
+                    else if sendung.ausgehend { Etikett(text: T("Ausgehend"), farbe: .secondary) }
                     Text(Hinweise.titel(sendung, geschenkeVerbergen: Kern.shared.einstellungen.geschenkeVerbergen))
                         .font(.body.weight(.semibold))
                         .lineLimit(1)
@@ -459,13 +459,13 @@ struct SendungsZeile: View {
                         .font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 }
                 if let bis = sendung.rueckgabeBis, bis >= Calendar.current.startOfDay(for: Date()) {
-                    Text(T("Rückgabe bis %1", Texte.kurzTag(bis))).font(.caption).foregroundStyle(.purple)
+                    Text(T("Rückgabe bis %1", Texte.kurzTag(bis))).font(.caption).foregroundStyle(.secondary)
                 }
                 // Hinweise aus Paket Tracker und eigene: Zoll, vielleicht heute, hängt fest, Abholfrist
                 if (!sendung.zoll.isEmpty && !sendung.fertig) || sendung.vielleichtHeute || Hinweise.stocktSeit(sendung) != nil || Hinweise.abholfristBald(sendung) {
                 HStack(spacing: 6) {
-                    if !sendung.zoll.isEmpty && !sendung.fertig { Etikett(text: T("Zoll %1", sendung.zoll), farbe: .orange) }
-                    if sendung.vielleichtHeute && sendung.stand == "unterwegs" { Etikett(text: T("vielleicht heute"), farbe: .blue) }
+                    if !sendung.zoll.isEmpty && !sendung.fertig { Etikett(text: T("Zoll %1", sendung.zoll), farbe: .secondary) }
+                    if sendung.vielleichtHeute && sendung.stand == "unterwegs" { Etikett(text: T("vielleicht heute"), farbe: .secondary) }
                     if let tage = Hinweise.stocktSeit(sendung) { Etikett(text: T("%1 Tage ohne Meldung", "\(tage)"), farbe: .red) }
                     if Hinweise.abholfristBald(sendung) { Etikett(text: T("Abholfrist endet"), farbe: .red) }
                 }
@@ -476,8 +476,8 @@ struct SendungsZeile: View {
                 Text(sendung.abholcode)
                     .font(.system(.callout, design: .monospaced).weight(.bold))
                     .padding(.horizontal, 8).padding(.vertical, 4)
-                    .background(Color.orange.opacity(0.18), in: Capsule())
-                    .foregroundStyle(.orange)
+                    .background(Color.accentColor.opacity(0.14), in: Capsule())
+                    .foregroundStyle(Color.accentColor)
                     .accessibilityLabel(T("Abholcode %1", sendung.abholcode))
             }
         }

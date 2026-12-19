@@ -97,7 +97,7 @@ struct ArchivAnsicht: View {
         }
         .swipeActions(edge: .trailing) {
             Button(role: .destructive) { kern.archivLoeschen(e) } label: { Label(T("Löschen"), systemImage: "trash") }
-            Button { kern.ausArchiv(e) } label: { Label(T("Wiederherstellen"), systemImage: "arrow.uturn.backward") }.tint(.blue)
+            Button { kern.ausArchiv(e) } label: { Label(T("Wiederherstellen"), systemImage: "arrow.uturn.backward") }.tint(.accentColor)
         }
     }
 }

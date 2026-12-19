@@ -12,7 +12,7 @@ struct KategorieZeile: View {
             Image(systemName: kategorie.symbol)
             Text(kategorie.name)
             if let e, !e.name.isEmpty, e.quelle != "hand" {
-                Text("· " + T("%1 % sicher", "\(e.prozent)")).foregroundStyle(e.sicher ? Color.secondary : Color.orange)
+                Text("· " + T("%1 % sicher", "\(e.prozent)")).foregroundStyle(Color.secondary)
             }
         }
         .foregroundStyle(.secondary)
