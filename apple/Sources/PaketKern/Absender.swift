@@ -247,7 +247,8 @@ extension AbsenderErkennung {
             while i >= 0, eigen.count < 5 {
                 let z = zeilen[i], unten = zeilen[i + 1]
                 // gleiche Spalte, dicht darüber, ähnlich groß, ohne (fremde) PLZ – die kleine Absenderzeile gehört nicht dazu
-                guard abs(z.x - zeilen[o].x) < 0.08, unten.y - z.y < max(z.hoehe, unten.hoehe) * 2.6, z.hoehe >= zeilen[o].hoehe * 0.8,
+                // 0.65: Namen ohne Unterlängen („Kim Muster“) sind deutlich niedriger als „22111 Hamburg“
+                guard abs(z.x - zeilen[o].x) < 0.08, unten.y - z.y < max(z.hoehe, unten.hoehe) * 2.6, z.hoehe >= zeilen[o].hoehe * 0.65,
                       plzListe(z.text).isEmpty else { break }
                 eigen.insert(i); oben = z.y; i -= 1
             }
@@ -269,7 +270,7 @@ extension AbsenderErkennung {
         // a) Absenderzeile direkt über dem Empfängerfeld, kleiner geschrieben – sonst irgendeine Zeile „Name · Straße · PLZ Ort“
         for i in fremd where !istPorto(klein[i]) {
             let z = zeilen[i]
-            let ueber = ortZeile != nil && z.y < oben && oben - z.y < 0.22
+            let ueber = ortZeile != nil && z.y < oben && oben - z.y < 0.3
             let kleiner = empfHoehe > 0 && z.hoehe < empfHoehe * 0.9
             let fremdePLZ = plzListe(z.text).contains { !eigenePLZ.contains($0) }
             let mitTrenner = trenner.contains { z.text.contains($0) }

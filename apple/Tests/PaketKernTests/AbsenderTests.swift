@@ -52,6 +52,25 @@ final class AbsenderLageTests: XCTestCase {
         XCTAssertEqual(Uebersicht.aus(j)?.briefe.first?.absender, "")
     }
 
+    /// Maße echter Fensterumschläge: Absenderzeile, darunter Frankierung und Code, Name ohne Unterlängen (niedrigere Zeile)
+    func testFrankierungZwischenAbsenderUndEmpfaenger() throws {
+        for (absender, code, anrede) in [(0.505, 0.62, 0.66), (0.43, 0.57, 0.645)] {
+            let zeilen = [TextZeile("Muster GmbH, Hauptstr. 12, 80331 München", x: 0.11, y: absender, hoehe: 0.022),
+                          TextZeile("0D 1234 5678 1B 400D 123F", x: 0.155, y: absender + 0.025, hoehe: 0.02),
+                          TextZeile("DV 12.26 0,38 Deutsche Post", x: 0.135, y: absender + 0.05, hoehe: 0.022),
+                          TextZeile("*12345/678901/P1/B234*", x: 0.11, y: code, hoehe: 0.02),
+                          TextZeile("Herr", x: 0.11, y: anrede, hoehe: 0.025), TextZeile("Kim Muster", x: 0.11, y: anrede + 0.04, hoehe: 0.025),
+                          TextZeile("Musterweg 32", x: 0.11, y: anrede + 0.08, hoehe: 0.034), TextZeile("22111 Hamburg", x: 0.11, y: anrede + 0.12, hoehe: 0.034)]
+            for plz in [Set(["22111"]), []] {
+                let e = try XCTUnwrap(AbsenderErkennung.erkennen(zeilen, eigenePLZ: plz))
+                XCTAssertEqual(e.name, "Muster GmbH")
+                XCTAssertEqual(e.quelle, "absenderzeile")
+                XCTAssertGreaterThan(e.vertrauen, 0.9)
+                XCTAssertEqual(e.merkmale.plz, ["80331"])
+            }
+        }
+    }
+
     func testWerbung() throws {
         let zeilen = [TextZeile("Möbelhaus Beispiel GmbH", y: 0.1, hoehe: 0.04), TextZeile("Dialogpost", x: 0.7, y: 0.12, hoehe: 0.02),
                       TextZeile("Jetzt 20 % Rabatt sichern!", y: 0.2, hoehe: 0.03), TextZeile("Kim Muster", y: 0.40, hoehe: 0.025),
