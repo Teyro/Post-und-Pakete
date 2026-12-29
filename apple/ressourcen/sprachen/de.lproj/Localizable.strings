@@ -64,6 +64,7 @@
 "Allen" = "Allen";
 "Alles" = "Alles";
 "Allgemein" = "Allgemein";
+"Als gescannt abhaken (Paperless)" = "Als gescannt abhaken (Paperless)";
 "Als Geschenk markieren" = "Als Geschenk markieren";
 "Am besten ein bis drei Wörter, die immer zusammen auf dem Umschlag stehen. Ohne Stichwörter nimmt die App die Wörter aus dem Namen." = "Am besten ein bis drei Wörter, die immer zusammen auf dem Umschlag stehen. Ohne Stichwörter nimmt die App die Wörter aus dem Namen.";
 "Am Vortag an das Ende der Abholfrist erinnern" = "Am Vortag an das Ende der Abholfrist erinnern";
@@ -229,6 +230,8 @@
 "In der Abholstation" = "In der Abholstation";
 "In einer Woche" = "In einer Woche";
 "In Filiale/Packstation" = "In Filiale/Packstation";
+"In Paperless" = "In Paperless";
+"In Paperless gescannt" = "In Paperless gescannt";
 "in Zustellung" = "in Zustellung";
 "In Zustellung" = "In Zustellung";
 "Ins Archiv" = "Ins Archiv";

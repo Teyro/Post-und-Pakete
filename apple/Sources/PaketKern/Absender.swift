@@ -271,10 +271,10 @@ extension AbsenderErkennung {
         let fremd = zeilen.indices.filter { !eigen.contains($0) }
         let alles = fremd.map { klein[$0] }.joined(separator: "\n")
 
-        // Werbung
+        // Werbung: Dialogpost/Infopost ist der Werbetarif der Post
         let werbePost = alles.contains("infopost") || alles.contains("dialogpost")
         let werbeTreffer = werbewoerter.filter { alles.contains($0) }.count
-        let werbung = werbePost && werbeTreffer >= 1 || werbeTreffer >= 2 || alles.contains("werbung")
+        let werbung = werbePost || werbeTreffer >= 2 || alles.contains("werbung")
 
         var kandidaten: [(name: String, vertrauen: Double, quelle: String, zeile: Int?)] = []
         // a) Absenderzeile direkt über dem Empfängerfeld, kleiner geschrieben – sonst irgendeine Zeile „Name · Straße · PLZ Ort“

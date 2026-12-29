@@ -67,6 +67,11 @@ final class AbsenderLageTests: XCTestCase {
                 XCTAssertEqual(e.quelle, "absenderzeile")
                 XCTAssertGreaterThan(e.vertrauen, 0.9)
                 XCTAssertEqual(e.merkmale.plz, ["80331"])
+                XCTAssertFalse(e.werbung)
+                let dialog = try XCTUnwrap(AbsenderErkennung.erkennen(zeilen + [TextZeile("DIALOGPOST", x: 0.26, y: absender + 0.08, hoehe: 0.02)], eigenePLZ: plz))
+                XCTAssertTrue(dialog.werbung)
+                XCTAssertEqual(dialog.kategorie, .werbung)
+                XCTAssertEqual(dialog.name, "Muster GmbH")
             }
         }
     }

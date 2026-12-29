@@ -278,6 +278,7 @@ struct SendungsListe: View {
                 Button { Task { await kern.briefErledigt(b, !b.erledigt) } } label: {
                     b.erledigt ? Label(T("Doch nicht angekommen"), systemImage: "arrow.uturn.backward") : Label(T("Angekommen"), systemImage: "checkmark")
                 }
+                GescanntKnopf(kern: kern, brief: b)
                 AbsenderZuordnenMenue(kern: kern, brief: b)
                 Button { Task { await kern.erinnern(titel: T("Brief von %1", kern.briefTitel(b)), notiz: "", in: 1) } } label: { Label(T("Morgen erinnern"), systemImage: "bell") }
                 Button { kern.insArchiv(b) } label: { Label(T("Ins Archiv"), systemImage: "archivebox") }
@@ -288,6 +289,7 @@ struct SendungsListe: View {
                     b.erledigt ? Label(T("Doch nicht"), systemImage: "arrow.uturn.backward") : Label(T("Angekommen"), systemImage: "checkmark")
                 }.tint(.accentColor)
             }
+            .swipeActions(edge: .leading) { GescanntKnopf(kern: kern, brief: b).tint(.gray) }
     }
 
     private func zeile(_ s: Sendung) -> some View {
@@ -354,6 +356,18 @@ struct ZuweisenMenue: View {
     }
 }
 
+/// „Hab ich den Brief schon gescannt?“ – Haken für Paperless
+struct GescanntKnopf: View {
+    let kern: Kern
+    let brief: Brief
+    var body: some View {
+        let ja = kern.gescannt.contains(brief.id)
+        Button { kern.gescanntSetzen(brief, !ja) } label: {
+            ja ? Label(T("In Paperless gescannt"), systemImage: "checkmark.circle.fill") : Label(T("Als gescannt abhaken (Paperless)"), systemImage: "doc.viewfinder")
+        }
+    }
+}
+
 /// Ein Brief: Umschlag (Bild von der Post), Absender, angekündigt wann
 struct BriefZeile: View {
     let kern: Kern
@@ -386,8 +400,11 @@ struct BriefZeile: View {
                         Text(brief.titel).font(.body.weight(.semibold)).lineLimit(2)
                     }
                 }
-                if let k = kern.briefKategorie(brief), k != .sonstiges || brief.absender.isEmpty {
+                if let k = kern.briefKategorie(brief), k != .sonstiges || brief.absender.isEmpty, k != .werbung || !kern.istWerbung(brief) {
                     KategorieZeile(kern: kern, brief: brief, kategorie: k).font(.caption)
+                }
+                if kern.gescannt.contains(brief.id) {
+                    Label(T("In Paperless"), systemImage: "checkmark.circle").font(.caption).foregroundStyle(.secondary)
                 }
                 if !stand.isEmpty {
                     Text(stand)

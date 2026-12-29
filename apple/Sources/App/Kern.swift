@@ -146,6 +146,13 @@ final class Kern {
     var gewaehlt: Set<String> { auswahlModus || mehrfach.count > 1 ? mehrfach : Set([auswahl].compactMap { $0 }) }
     /// Brief-ID → vom Umschlagbild gelesener Absender (auf dem Gerät gemerkt)
     private(set) var erkannteAbsender: [String: String] = UserDefaults.standard.dictionary(forKey: "erkannteAbsender") as? [String: String] ?? [:]
+    /// Briefe, die schon gescannt in Paperless liegen (von Hand abgehakt)
+    // shortcut: nur auf diesem Gerät, Abgleich braucht ein Feld in der Integration
+    private(set) var gescannt: [String] = UserDefaults.standard.stringArray(forKey: "gescannt") ?? []
+    func gescanntSetzen(_ b: Brief, _ ja: Bool) {
+        gescannt = Array(((ja ? [b.id] : []) + gescannt.filter { $0 != b.id }).prefix(2000))
+        UserDefaults.standard.set(gescannt, forKey: "gescannt")
+    }
     var briefGruppen: BriefGruppen { BriefGruppen(briefe) }
     func brief(_ id: String?) -> Brief? { alleBriefe.first { $0.id == id } ?? archiv.briefe.first { $0.id == id } }
     var mehrereKonten: Bool { daten?.mehrereKonten ?? false }
@@ -175,8 +182,12 @@ final class Kern {
         } else {
             daten = Ablage.lesen()
             if let e: ErkennungsSpeicher = Speicher.lesen("erkennung.json") { erkennungen = e.ergebnisse; zeilen = e.zeilen; plzZaehler = e.plz }
-            // bis 3.4.1 als Absender erkannte Frankiercodes neu auswerten
-            if erkennungen.values.contains(where: { $0.quelle != "hand" && AbsenderErkennung.istCode($0.name) }) { neuBewerten() }
+            // Erkennung wurde verbessert (3.4.2): gespeicherte Zeilen einmal neu auswerten
+            if UserDefaults.standard.integer(forKey: "erkennungStand") < 1 {
+                neuBewerten()
+                Speicher.schreiben(ErkennungsSpeicher(ergebnisse: erkennungen, zeilen: zeilen, plz: plzZaehler), "erkennung.json")
+                UserDefaults.standard.set(1, forKey: "erkennungStand")
+            }
         }
     }
 

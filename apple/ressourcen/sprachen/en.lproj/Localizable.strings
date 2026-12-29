@@ -64,6 +64,7 @@
 "Allen" = "Everyone";
 "Alles" = "All";
 "Allgemein" = "General";
+"Als gescannt abhaken (Paperless)" = "Mark as scanned (Paperless)";
 "Als Geschenk markieren" = "Mark as gift";
 "Am besten ein bis drei Wörter, die immer zusammen auf dem Umschlag stehen. Ohne Stichwörter nimmt die App die Wörter aus dem Namen." = "Ideally one to three words that always appear together on the envelope. Without keywords, the app uses the words from the name.";
 "Am Vortag an das Ende der Abholfrist erinnern" = "Remind me the day before the pickup deadline";
@@ -229,6 +230,8 @@
 "In der Abholstation" = "At the pickup location";
 "In einer Woche" = "In a week";
 "In Filiale/Packstation" = "At branch/Packstation";
+"In Paperless" = "In Paperless";
+"In Paperless gescannt" = "Scanned to Paperless";
 "in Zustellung" = "out for delivery";
 "In Zustellung" = "Out for delivery";
 "Ins Archiv" = "Archive";

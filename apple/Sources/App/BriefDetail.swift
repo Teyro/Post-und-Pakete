@@ -53,6 +53,9 @@ struct BriefDetail: View {
                     .buttonStyle(.bordered)
                 }
                 .controlSize(.large)
+                GescanntKnopf(kern: kern, brief: brief)
+                    .buttonStyle(.bordered)
+                    .controlSize(.large)
                 VStack(alignment: .leading, spacing: 8) {
                     Text(T("Notiz")).font(.headline)
                     TextField(T("z. B. Steuerbescheid, Frist 30.11."), text: $notiz, axis: .vertical)
