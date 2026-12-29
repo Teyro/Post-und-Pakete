@@ -38,7 +38,7 @@ public enum BriefKategorie: String, Codable, CaseIterable, Sendable, Identifiabl
         ("rentenversicherung", .behoerde), ("agentur für arbeit", .behoerde), ("bundesagentur", .behoerde), ("jobcenter", .behoerde),
         ("familienkasse", .behoerde), ("beitragsservice", .behoerde), ("polizei", .behoerde), ("bußgeld", .behoerde), ("bussgeld", .behoerde),
         ("standesamt", .behoerde), ("einwohner", .behoerde), ("stadtverwaltung", .behoerde), ("landkreis", .behoerde), ("kreisverwaltung", .behoerde),
-        ("freie und hansestadt", .behoerde), ("behörde", .behoerde), ("ministerium", .behoerde), ("senat", .behoerde), ("kfz-steuer", .behoerde),
+        ("hansestadt", .behoerde), ("behörde", .behoerde), ("ministerium", .behoerde), ("senat", .behoerde), ("kfz-steuer", .behoerde),
         ("krankenkasse", .gesundheit), ("techniker", .gesundheit), ("aok", .gesundheit), ("barmer", .gesundheit), ("dak", .gesundheit),
         ("ikk", .gesundheit), ("bkk", .gesundheit), ("knappschaft", .gesundheit), ("hkk", .gesundheit), ("praxis", .gesundheit),
         ("zahnarzt", .gesundheit), ("klinik", .gesundheit), ("krankenhaus", .gesundheit), ("labor", .gesundheit), ("apotheke", .gesundheit),
@@ -175,8 +175,15 @@ extension AbsenderErkennung {
         text.range(of: "(^|[^a-zäöüß0-9])" + NSRegularExpression.escapedPattern(for: w), options: .regularExpression) != nil
     }
 
+    /// Frankier-/Sortiercode statt Name („*12345/678901/P1/B234*“): mehr Ziffern als Buchstaben, mindestens drei („1&1“ bleibt ein Name)
+    public static func istCode(_ text: String) -> Bool {
+        let ziffern = text.filter(\.isNumber).count
+        return ziffern >= 3 && ziffern > text.filter(\.isLetter).count
+    }
+
+    /// Fünfstellige Teile von Frankiercodes („*12345/…“) sind keine PLZ
     static func plzListe(_ text: String) -> [String] {
-        let r = try? NSRegularExpression(pattern: #"(?<![\d])\d{5}(?![\d])"#)
+        let r = try? NSRegularExpression(pattern: #"(?<![\d/*])\d{5}(?![\d/*])"#)
         let ns = text as NSString
         return (r?.matches(in: text, range: NSRange(location: 0, length: ns.length)) ?? []).map { ns.substring(with: $0.range) }
     }
@@ -195,7 +202,7 @@ extension AbsenderErkennung {
         var erg: [String] = []
         for teil in ohneOrt.lowercased().components(separatedBy: CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "&+-.")).inverted) {
             let w = teil.trimmingCharacters(in: CharacterSet(charactersIn: ".-"))
-            guard w.count >= 3, w.rangeOfCharacter(from: .letters) != nil, !stoppwoerter.contains(w),
+            guard w.count >= 3, !istCode(w), w.rangeOfCharacter(from: .letters) != nil, !stoppwoerter.contains(w),
                   w.range(of: #"(str\.?|straße|strasse|weg|allee|platz|damm|ring|gasse)$"#, options: .regularExpression) == nil,
                   !erg.contains(w) else { continue }
             erg.append(w)
@@ -210,7 +217,7 @@ extension AbsenderErkennung {
         var z = zeile.replacingOccurrences(of: #"(?i)^\s*(absender|abs\.?)\s*:?\s*"#, with: "", options: .regularExpression)
         z = vorTrenner(z)
         let k = z.lowercased()
-        guard z.count >= 3, z.rangeOfCharacter(from: .letters) != nil, z.range(of: #"^\d"#, options: .regularExpression) == nil,
+        guard z.count >= 3, !istCode(z), z.rangeOfCharacter(from: .letters) != nil, z.range(of: #"^\d"#, options: .regularExpression) == nil,
               !k.hasPrefix("postfach"), k.range(of: #"(str\.?|straße|strasse|weg|allee|platz)\s*\d"#, options: .regularExpression) == nil,
               !istPorto(k) else { return nil }
         return String(z.prefix(60))

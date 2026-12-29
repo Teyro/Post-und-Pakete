@@ -118,6 +118,9 @@ final class Kern {
     }
     /// Kategorie (aus der Erkennung, sonst aus dem Absender)
     func briefKategorie(_ b: Brief) -> BriefKategorie? {
+        // Der angezeigte Name kann aus Home Assistant kommen und von der Erkennung hier abweichen – dann zählt der Name
+        let quelle = erkennungen[b.id]?.quelle
+        if quelle != "hand", quelle != "regel", let k = BriefKategorie.aus(b.absender) { return k }
         if let e = erkennungen[b.id], !e.name.isEmpty || e.werbung { return e.werbung && einstellungen.werbungKennzeichnen && e.kategorie == .sonstiges ? .werbung : e.kategorie }
         return BriefKategorie.aus(b.absender)
     }
@@ -168,6 +171,8 @@ final class Kern {
         } else {
             daten = Ablage.lesen()
             if let e: ErkennungsSpeicher = Speicher.lesen("erkennung.json") { erkennungen = e.ergebnisse; zeilen = e.zeilen; plzZaehler = e.plz }
+            // bis 3.4.1 als Absender erkannte Frankiercodes neu auswerten
+            if erkennungen.values.contains(where: { $0.quelle != "hand" && AbsenderErkennung.istCode($0.name) }) { neuBewerten() }
         }
     }
 
@@ -584,7 +589,7 @@ final class Kern {
         var neu: [(String, String)] = []
         let r = aktiveRegeln, plz = eigenePLZ
         for (id, z) in zeilen where erkennungen[id]?.quelle != "hand" {
-            guard let e = AbsenderErkennung.erkennen(z, regeln: r, eigenePLZ: plz) else { continue }
+            guard let e = AbsenderErkennung.erkennen(z, regeln: r, eigenePLZ: plz) else { erkennungen[id] = nil; continue }
             if e.sicher && erkennungen[id]?.sicher != true && daten?.briefe.first(where: { $0.id == id })?.absender.isEmpty == true { neu.append((id, e.name)) }
             erkennungen[id] = e
         }

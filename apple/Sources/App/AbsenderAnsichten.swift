@@ -1,7 +1,7 @@
 import SwiftUI
 import PaketKern
 
-/// Kategorie und – bei erkannten Absendern – Vertrauen („Bank · 92 %“)
+/// Kategorie und – solange der Absender nur vermutet ist – Vertrauen („Bank · 62 % sicher“)
 struct KategorieZeile: View {
     let kern: Kern
     let brief: Brief
@@ -11,7 +11,7 @@ struct KategorieZeile: View {
         HStack(spacing: 4) {
             Image(systemName: kategorie.symbol)
             Text(kategorie.name)
-            if let e, !e.name.isEmpty, e.quelle != "hand" {
+            if let e, brief.absender.isEmpty, !e.name.isEmpty {
                 Text("· " + T("%1 % sicher", "\(e.prozent)")).foregroundStyle(Color.secondary)
             }
         }

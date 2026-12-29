@@ -123,7 +123,7 @@ struct SendungsListe: View {
             }
             if !g.heute.isEmpty || !b.heute.isEmpty {
                 Section(T("Heute")) {
-                    ForEach(b.heute) { briefZeile($0) }
+                    ForEach(b.heute) { briefZeile($0, unterHeute: true) }
                     ForEach(g.heute) { zeile($0) }
                 }
             }
@@ -271,8 +271,8 @@ struct SendungsListe: View {
         return text
     }
 
-    private func briefZeile(_ b: Brief) -> some View {
-        BriefZeile(kern: kern, brief: b, mitKonto: kern.mehrereKonten)
+    private func briefZeile(_ b: Brief, unterHeute: Bool = false) -> some View {
+        BriefZeile(kern: kern, brief: b, mitKonto: kern.mehrereKonten, unterHeute: unterHeute)
             .tag(b.id)
             .contextMenu {
                 Button { Task { await kern.briefErledigt(b, !b.erledigt) } } label: {
@@ -359,37 +359,42 @@ struct BriefZeile: View {
     let kern: Kern
     let brief: Brief
     var mitKonto = false
+    /// Steht unter „Heute“ – „angekündigt heute“ wäre doppelt
+    var unterHeute = false
 
     var body: some View {
+        let stand = unterHeute ? (mitKonto ? brief.kontoName : "") : Texte.brief(brief, mitKonto: mitKonto)
         HStack(spacing: 12) {
             Umschlag(kern: kern, brief: brief)
                 .frame(width: 64, height: 44)
                 .opacity(brief.erledigt ? 0.6 : 1)
             VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: 5) {
+                HStack(alignment: .firstTextBaseline, spacing: 5) {
                     if brief.wichtig && !brief.erledigt { Etikett(text: T("Wichtig"), farbe: .red) }
                     if kern.istWerbung(brief) { Etikett(text: T("Werbung"), farbe: .gray) }
                     if brief.absender.isEmpty {
                         // unbekannt bzw. „vermutlich …“: antippen öffnet das schnelle Zuordnen
                         #if os(iOS)
                         Menu { AbsenderZuordnenInhalt(kern: kern, brief: brief) } label: {
-                            Text(kern.briefTitel(brief)).font(.body.weight(.semibold)).italic().lineLimit(1)
+                            Text(kern.briefTitel(brief)).font(.body.weight(.semibold)).italic().lineLimit(2).multilineTextAlignment(.leading)
                         }
                         .foregroundStyle(.primary)
                         #else
-                        Text(kern.briefTitel(brief)).font(.body.weight(.semibold)).italic().lineLimit(1)
+                        Text(kern.briefTitel(brief)).font(.body.weight(.semibold)).italic().lineLimit(2)
                         #endif
                     } else {
-                        Text(brief.titel).font(.body.weight(.semibold)).lineLimit(1)
+                        Text(brief.titel).font(.body.weight(.semibold)).lineLimit(2)
                     }
                 }
-                if let k = kern.briefKategorie(brief), k != .sonstiges || kern.erkennungen[brief.id] != nil {
+                if let k = kern.briefKategorie(brief), k != .sonstiges || brief.absender.isEmpty {
                     KategorieZeile(kern: kern, brief: brief, kategorie: k).font(.caption)
                 }
-                Text(Texte.brief(brief, mitKonto: mitKonto))
-                    .font(.subheadline)
-                    .foregroundStyle(brief.heute() && !brief.erledigt ? Color.accentColor : .secondary)
-                    .lineLimit(1)
+                if !stand.isEmpty {
+                    Text(stand)
+                        .font(.subheadline)
+                        .foregroundStyle(brief.heute() && !brief.erledigt ? Color.accentColor : .secondary)
+                        .lineLimit(1)
+                }
             }
             Spacer(minLength: 0)
         }

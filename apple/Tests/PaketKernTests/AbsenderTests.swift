@@ -36,6 +36,22 @@ final class AbsenderLageTests: XCTestCase {
         XCTAssertNil(AbsenderErkennung.erkennen(zeilen, eigenePLZ: ["22111"]))
     }
 
+    func testFrankiercodeIstKeinAbsender() throws {
+        let code = "*12345/678901/P1/B234*"
+        var zeilen = [TextZeile(code, y: 0.33, hoehe: 0.015), TextZeile("Kim Muster", y: 0.36, hoehe: 0.025),
+                      TextZeile("Musterweg 1", y: 0.39, hoehe: 0.025), TextZeile("22111 Hamburg", y: 0.42, hoehe: 0.025)]
+        XCTAssertNil(AbsenderErkennung.erkennen(zeilen, eigenePLZ: ["22111"]), "weder Name noch PLZ oder Wörter zum Lernen")
+        zeilen.append(TextZeile("Muster Möbel GmbH · Hauptstr. 3 · 20095 Hamburg", y: 0.30, hoehe: 0.015))
+        let e = try XCTUnwrap(AbsenderErkennung.erkennen(zeilen, eigenePLZ: ["22111"]))
+        XCTAssertEqual(e.name, "Muster Möbel GmbH")
+        XCTAssertEqual(e.merkmale.plz, ["20095"])
+        for name in ["H&M", "1&1", "E.ON", "Kfz24 GmbH", "Freie und Hansestadt Hamburg"] { XCTAssertFalse(AbsenderErkennung.istCode(name), name) }
+        XCTAssertEqual(BriefKategorie.aus("Freie und Hansestadt Hamburg"), .behoerde)
+        // schon in Home Assistant gespeicherter Code zählt als unbekannt
+        let j = try XCTUnwrap(JSON.lesen(try JSONSerialization.data(withJSONObject: ["briefe": [["id": "x", "art": "brief", "datum": 1_800_000_000_000, "absender": code]]])))
+        XCTAssertEqual(Uebersicht.aus(j)?.briefe.first?.absender, "")
+    }
+
     func testWerbung() throws {
         let zeilen = [TextZeile("Möbelhaus Beispiel GmbH", y: 0.1, hoehe: 0.04), TextZeile("Dialogpost", x: 0.7, y: 0.12, hoehe: 0.02),
                       TextZeile("Jetzt 20 % Rabatt sichern!", y: 0.2, hoehe: 0.03), TextZeile("Kim Muster", y: 0.40, hoehe: 0.025),

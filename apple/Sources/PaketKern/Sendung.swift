@@ -291,7 +291,9 @@ public struct Uebersicht: Codable, Hashable, Sendable {
         }
         let briefListe: [Brief] = briefe.compactMap { b in
             guard (b["art"]?.text ?? "brief") == "brief", let id = b["id"]?.text, let d = zeit(b["datum"]) else { return nil }
-            return Brief(id: id, datum: d, absender: b["absender"]?.text ?? "", bild: b["bild"]?.bool ?? false, wichtig: b["wichtig"]?.bool ?? false,
+            // bis 3.4.1 landeten Frankiercodes als „Absender“ in Home Assistant
+            let absender = b["absender"]?.text ?? ""
+            return Brief(id: id, datum: d, absender: AbsenderErkennung.istCode(absender) ? "" : absender, bild: b["bild"]?.bool ?? false, wichtig: b["wichtig"]?.bool ?? false,
                          erledigt: b["erledigt"]?.bool ?? false, kontoId: b["konto"]?.text ?? "", kontoName: b["konto_name"]?.text ?? "")
         }.sorted { $0.datum > $1.datum }
         var u = Uebersicht(sendungen: sendungen, briefe: briefListe, konten: konten, stand: zeit(j["stand"]), fehler: j["fehler"]?.text ?? "",
