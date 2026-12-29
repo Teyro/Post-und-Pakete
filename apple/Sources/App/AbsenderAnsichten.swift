@@ -45,6 +45,10 @@ struct AbsenderZuordnenInhalt: View {
             }
         }
         Button { kern.absenderNeu = brief } label: { Label(T("Neuer Absender …"), systemImage: "plus") }
+        let gezeigt = brief.absender.isEmpty ? e?.name ?? "" : brief.absender
+        if gezeigt.count >= 3, e?.quelle != "hand", e?.quelle != "regel" {
+            Button { Task { await kern.regelSichern(.nieAbsender(gezeigt)) } } label: { Label(T("„%1“ nie als Absender", gezeigt), systemImage: "nosign") }
+        }
     }
 
     private func zuordnen(_ name: String, _ k: BriefKategorie) {
@@ -118,25 +122,135 @@ struct MehrfachAnsicht: View {
     }
 }
 
-/// Einstellungen: gelernte Absender ansehen und löschen
+/// Einstellungen → Erkennung verbessern: Absender mit Stichwörtern anlegen, ändern, löschen; Texte, die nie Absender sind
 struct RegelnAnsicht: View {
     let kern: Kern
+    @State private var nie = ""
+
     var body: some View {
-        List {
-            if kern.aktiveRegeln.isEmpty {
-                ContentUnavailableView(T("Noch nichts gelernt"), systemImage: "brain",
-                                       description: Text(T("Tippe bei einem Brief auf „Absender unbekannt“ und ordne ihn zu – daraus wird eine Regel.")))
-            }
-            ForEach(kern.aktiveRegeln) { r in
-                VStack(alignment: .leading, spacing: 3) {
-                    Label(r.name, systemImage: (BriefKategorie(rawValue: r.kategorie) ?? .sonstiges).symbol).font(.body.weight(.medium))
-                    Text((r.woerter + r.plz + r.postfach.map { T("Postfach %1", $0) }).joined(separator: " · "))
-                        .font(.caption).foregroundStyle(.secondary).lineLimit(2)
+        Form {
+            Section {
+                ForEach(kern.aktiveRegeln) { r in
+                    NavigationLink { RegelAnsicht(kern: kern, regel: r) } label: {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Label(r.name, systemImage: (BriefKategorie(rawValue: r.kategorie) ?? .sonstiges).symbol).font(.body.weight(.medium))
+                            Text((r.woerter + r.plz + r.postfach.map { T("Postfach %1", $0) }).joined(separator: " · "))
+                                .font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                        }
+                    }
+                    .modifier(RegelLoeschen(kern: kern, regel: r))
                 }
-                .contextMenu { Button(role: .destructive) { kern.regelLoeschen(r) } label: { Label(T("Löschen"), systemImage: "trash") } }
-                .swipeActions { Button(role: .destructive) { kern.regelLoeschen(r) } label: { Label(T("Löschen"), systemImage: "trash") } }
+                NavigationLink { RegelAnsicht(kern: kern, regel: AbsenderRegel(name: "", kategorie: BriefKategorie.sonstiges.rawValue)) } label: {
+                    Label(T("Absender hinzufügen"), systemImage: "plus")
+                }
+            } header: {
+                Text(T("Gelernte Absender"))
+            } footer: {
+                Text(T("Stehen diese Merkmale auf dem Umschlag, erkennt die App den Absender. Beim Zuordnen eines Briefs lernt sie selbst dazu."))
+            }
+
+            Section {
+                ForEach(kern.nieRegeln) { r in
+                    Text(r.name).modifier(RegelLoeschen(kern: kern, regel: r))
+                }
+                HStack {
+                    TextField(T("Text auf dem Umschlag"), text: $nie).autocorrectionDisabled().onSubmit(nieHinzufuegen)
+                    Button(T("Hinzufügen"), action: nieHinzufuegen).disabled(!nieGueltig)
+                }
+            } header: {
+                Text(T("Nie als Absender"))
+            } footer: {
+                Text(T("Für Codes, Werbesprüche und anderes, was fälschlich als Absender erscheint. Zeilen mit diesem Text zählen nicht mehr (mindestens 3 Zeichen)."))
             }
         }
-        .navigationTitle(T("Gelernte Absender"))
+        .formStyle(.grouped)
+        .navigationTitle(T("Erkennung verbessern"))
+    }
+
+    private var nieGueltig: Bool { nie.trimmingCharacters(in: .whitespacesAndNewlines).count >= 3 }
+    private func nieHinzufuegen() {
+        guard nieGueltig else { return }
+        let r = AbsenderRegel.nieAbsender(nie)
+        nie = ""
+        Task { await kern.regelSichern(r) }
+    }
+}
+
+private struct RegelLoeschen: ViewModifier {
+    let kern: Kern
+    let regel: AbsenderRegel
+    func body(content: Content) -> some View {
+        content
+            .contextMenu { knopf }
+            .swipeActions { knopf }
+    }
+    private var knopf: some View {
+        Button(role: .destructive) { kern.regelLoeschen(regel) } label: { Label(T("Löschen"), systemImage: "trash") }
+    }
+}
+
+/// Einen Absender von Hand anlegen oder ändern
+struct RegelAnsicht: View {
+    let kern: Kern
+    let regel: AbsenderRegel
+    @State private var name: String
+    @State private var kategorie: BriefKategorie
+    @State private var woerter: String
+    @State private var plz: String
+    @State private var postfach: String
+    @Environment(\.dismiss) private var schliessen
+
+    init(kern: Kern, regel: AbsenderRegel) {
+        self.kern = kern
+        self.regel = regel
+        _name = State(initialValue: regel.name)
+        _kategorie = State(initialValue: BriefKategorie(rawValue: regel.kategorie) ?? .sonstiges)
+        _woerter = State(initialValue: regel.woerter.joined(separator: ", "))
+        _plz = State(initialValue: regel.plz.joined(separator: ", "))
+        _postfach = State(initialValue: regel.postfach.joined(separator: ", "))
+    }
+
+    var body: some View {
+        Form {
+            Section {
+                TextField(T("Absender, z. B. Hausverwaltung Nord"), text: $name)
+                Picker(T("Kategorie"), selection: $kategorie) {
+                    ForEach(BriefKategorie.allCases) { k in Label(k.name, systemImage: k.symbol).tag(k) }
+                }
+            }
+            Section {
+                TextField(T("Stichwörter, mit Komma getrennt"), text: $woerter).autocorrectionDisabled()
+                TextField(T("Postleitzahl des Absenders"), text: $plz)
+                TextField(T("Postfach-Nummer"), text: $postfach)
+            } header: {
+                Text(T("Merkmale auf dem Umschlag"))
+            } footer: {
+                Text(T("Am besten ein bis drei Wörter, die immer zusammen auf dem Umschlag stehen. Ohne Stichwörter nimmt die App die Wörter aus dem Namen."))
+            }
+        }
+        .formStyle(.grouped)
+        .navigationTitle(regel.name.isEmpty ? T("Absender hinzufügen") : regel.name)
+        .toolbar {
+            ToolbarItem(placement: .confirmationAction) {
+                Button(T("Sichern"), action: sichern).disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
+            }
+        }
+    }
+
+    private func sichern() {
+        var r = regel
+        r.name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        r.kategorie = kategorie.rawValue
+        let w = AbsenderErkennung.woerter(woerter)
+        r.woerter = Array((w.isEmpty ? AbsenderErkennung.woerter(r.name) : w).prefix(8))
+        r.plz = Array(Self.nummern(plz).filter { $0.count == 5 }.prefix(4))
+        r.postfach = Array(Self.nummern(postfach).prefix(4))
+        Task { await kern.regelSichern(r) }
+        schliessen()
+    }
+
+    /// „12 34 56, 7890“ → ["123456", "7890"]
+    private static func nummern(_ text: String) -> [String] {
+        text.split(separator: ",").map { $0.filter(\.isNumber) }.filter { !$0.isEmpty }
     }
 }

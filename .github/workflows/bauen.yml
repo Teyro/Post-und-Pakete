@@ -68,7 +68,7 @@ jobs:
           mkdir -p bilder-ci/iphone
           for m in light dark; do
             xcrun simctl ui "$GERAET" appearance $m
-            for a in liste detail brief statistik hinzufuegen widgets einstellungen; do
+            for a in liste detail brief statistik hinzufuegen widgets einstellungen erkennung; do
               SIMCTL_CHILD_PB_ADRESSE=http://127.0.0.1:8123 SIMCTL_CHILD_PB_TOKEN=test-token SIMCTL_CHILD_PB_ANSICHT=$a \
                 xcrun simctl launch --terminate-running-process "$GERAET" de.teyro.paketbote --vorschau
               sleep 8

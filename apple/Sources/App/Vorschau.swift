@@ -2,7 +2,7 @@ import SwiftUI
 import PaketKern
 
 /// Testlauf für die Bildschirmfotos (GitHub Actions): `--vorschau` mit PB_ADRESSE, PB_TOKEN und
-/// PB_ANSICHT = liste | detail | brief | statistik | hinzufuegen | einstellungen | widgets
+/// PB_ANSICHT = liste | detail | brief | statistik | hinzufuegen | einstellungen | erkennung | widgets
 struct Vorschau: View {
     @Bindable var kern: Kern
     private let ansicht = ProcessInfo.processInfo.environment["PB_ANSICHT"] ?? "liste"
@@ -11,6 +11,8 @@ struct Vorschau: View {
         Group {
             if ansicht == "widgets" {
                 WidgetGalerie(daten: WidgetDaten(uebersicht: kern.daten, eingerichtet: true))
+            } else if ansicht == "erkennung" {
+                NavigationStack { RegelnAnsicht(kern: kern) }
             } else {
                 Hauptansicht(kern: kern)
             }

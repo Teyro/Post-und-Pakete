@@ -108,6 +108,11 @@ public struct AbsenderRegel: Codable, Hashable, Sendable, Identifiable {
                              plz: merkmale?.plz ?? [], postfach: merkmale?.postfach ?? [], zeit: zeit)
     }
 
+    /// Kategorie für „nie als Absender“: der Name ist dann der Text, der nicht zählt (so geht der Abgleich ohne neue Integration)
+    static let nie = "ignorieren"
+    public static func nieAbsender(_ text: String) -> AbsenderRegel { AbsenderRegel(name: text.trimmingCharacters(in: .whitespacesAndNewlines), kategorie: nie) }
+    public var istNie: Bool { kategorie == Self.nie }
+
     /// Für Home Assistant (POST /api/briefankuendigung/ablage)
     public var json: [String: Any] {
         let ms = Int(zeit.timeIntervalSince1970 * 1000)
@@ -197,7 +202,7 @@ extension AbsenderErkennung {
     }
 
     /// Markante Wörter (klein, ≥ 3 Buchstaben, ohne Füllwörter, Straßen und Orte hinter einer PLZ)
-    static func woerter(_ text: String) -> [String] {
+    public static func woerter(_ text: String) -> [String] {
         let ohneOrt = text.replacingOccurrences(of: #"\d{5}\s+\p{L}[\p{L}\-]*"#, with: " ", options: .regularExpression)
         var erg: [String] = []
         for teil in ohneOrt.lowercased().components(separatedBy: CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "&+-.")).inverted) {
@@ -208,6 +213,11 @@ extension AbsenderErkennung {
             erg.append(w)
         }
         return erg
+    }
+
+    /// Steht im Text etwas, das laut Einstellungen nie Absender ist?
+    public static func ausgeschlossen(_ text: String, _ regeln: [AbsenderRegel]) -> Bool {
+        regeln.contains { !$0.geloescht && $0.istNie && text.localizedCaseInsensitiveContains($0.name) }
     }
 
     static func istPorto(_ k: String) -> Bool { porto.contains { k.contains($0) } }
@@ -302,6 +312,7 @@ extension AbsenderErkennung {
             .max(by: { zeilen[$0].hoehe < zeilen[$1].hoehe }), empfHoehe == 0 || zeilen[logo].hoehe > empfHoehe * 1.2, let name = nameAus(zeilen[logo].text) {
             kandidaten.append((name, 0.5, "logo", logo))
         }
+        kandidaten.removeAll { k in ausgeschlossen(k.name, regeln) || k.zeile.map { ausgeschlossen(zeilen[$0].text, regeln) } == true }
         // c) gelernte Regeln
         let fremdePLZ = Set(fremd.flatMap { plzListe(zeilen[$0].text) }).subtracting(eigenePLZ)
         let fremdePostfaecher = Set(fremd.flatMap { postfaecher(zeilen[$0].text) })

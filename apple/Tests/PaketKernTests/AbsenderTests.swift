@@ -113,6 +113,20 @@ final class AbsenderLageTests: XCTestCase {
         XCTAssertEqual(zurueck.postfach, ["123456"])
     }
 
+    func testNieAlsAbsender() throws {
+        let nie = AbsenderRegel.nieAbsender(" beispielwerbung ")
+        let zeilen = [TextZeile("Beispielwerbung für dich", y: 0.05, hoehe: 0.05)] + finanzamt.dropFirst(4)
+        XCTAssertEqual(AbsenderErkennung.erkennen(zeilen, eigenePLZ: ["22111"])?.name, "Beispielwerbung für dich")
+        XCTAssertEqual(AbsenderErkennung.erkennen(zeilen, regeln: [nie], eigenePLZ: ["22111"])?.name, "")
+        // andere Zeilen und das Adressfeld bleiben unberührt
+        XCTAssertEqual(AbsenderErkennung.erkennen(finanzamt, regeln: [nie, .nieAbsender("Kim Muster")], eigenePLZ: ["22111"])?.name, "Finanzamt Hamburg-Nord")
+        var weg = nie; weg.geloescht = true
+        XCTAssertFalse(AbsenderErkennung.ausgeschlossen("Beispielwerbung", [weg]))
+        // Rundreise über Home Assistant
+        let j = try XCTUnwrap(JSON.lesen(try JSONSerialization.data(withJSONObject: nie.json)))
+        XCTAssertEqual(AbsenderRegel.aus(id: nie.id, j)?.istNie, true)
+    }
+
     func testNurText() throws {
         let e = try XCTUnwrap(AbsenderErkennung.erkennen(text: ["Deutsche Post", "Entgelt bezahlt", "Finanzamt Hamburg-Nord · Postfach 601080 · 22211 Hamburg", "Herrn", "Kim Muster"]))
         XCTAssertEqual(e.name, "Finanzamt Hamburg-Nord")

@@ -1,3 +1,4 @@
+"„%1“ nie als Absender" = "„%1“ nie als Absender";
 "„Widget verbinden“ gibt dem Widget „Post & Pakete“ den Zugang (kurz erscheint eine Live-Aktivität). Klappt das Laden nicht, schicken die Widgets einen kurzen Bericht an Home Assistant (ohne Token und Inhalte)." = "„Widget verbinden“ gibt dem Widget „Post & Pakete“ den Zugang (kurz erscheint eine Live-Aktivität). Klappt das Laden nicht, schicken die Widgets einen kurzen Bericht an Home Assistant (ohne Token und Inhalte).";
 "%1 – bitte bar bereithalten." = "%1 – bitte bar bereithalten.";
 "%1 % sicher" = "%1 % sicher";
@@ -46,6 +47,7 @@
 "Absender" = "Absender";
 "Absender (DHL)" = "Absender (DHL)";
 "Absender ändern" = "Absender ändern";
+"Absender hinzufügen" = "Absender hinzufügen";
 "Absender unbekannt" = "Absender unbekannt";
 "Absender von Briefen" = "Absender von Briefen";
 "Absender zuordnen" = "Absender zuordnen";
@@ -63,6 +65,7 @@
 "Alles" = "Alles";
 "Allgemein" = "Allgemein";
 "Als Geschenk markieren" = "Als Geschenk markieren";
+"Am besten ein bis drei Wörter, die immer zusammen auf dem Umschlag stehen. Ohne Stichwörter nimmt die App die Wörter aus dem Namen." = "Am besten ein bis drei Wörter, die immer zusammen auf dem Umschlag stehen. Ohne Stichwörter nimmt die App die Wörter aus dem Namen.";
 "Am Vortag an das Ende der Abholfrist erinnern" = "Am Vortag an das Ende der Abholfrist erinnern";
 "Amazon war nicht erreichbar." = "Amazon war nicht erreichbar.";
 "Amazon-Konto" = "Amazon-Konto";
@@ -167,6 +170,7 @@
 "Erinnern" = "Erinnern";
 "Erinnerung angelegt" = "Erinnerung angelegt";
 "Erinnerung nicht möglich: %1" = "Erinnerung nicht möglich: %1";
+"Erkennung verbessern" = "Erkennung verbessern";
 "Etappen des Paketdienstes zeigen" = "Etappen des Paketdienstes zeigen";
 "Fast alle Dienste – Schlüssel" = "Fast alle Dienste – Schlüssel";
 "Fast alle Dienste – Schlüssel, 200 Sendungen frei" = "Fast alle Dienste – Schlüssel, 200 Sendungen frei";
@@ -182,6 +186,7 @@
 "Für %1 ist noch kein Anbieter eingerichtet (Einstellungen → Direkt verfolgen)." = "Für %1 ist noch kein Anbieter eingerichtet (Einstellungen → Direkt verfolgen).";
 "Für alle" = "Für alle";
 "Für Bestellungen aus Mails ohne Nummer: die Nummer von DHL, DPD … – Paket Tracker fragt sie ab jetzt ab." = "Für Bestellungen aus Mails ohne Nummer: die Nummer von DHL, DPD … – Paket Tracker fragt sie ab jetzt ab.";
+"Für Codes, Werbesprüche und anderes, was fälschlich als Absender erscheint. Zeilen mit diesem Text zählen nicht mehr (mindestens 3 Zeichen)." = "Für Codes, Werbesprüche und anderes, was fälschlich als Absender erscheint. Zeilen mit diesem Text zählen nicht mehr (mindestens 3 Zeichen).";
 "Für DHL wie auf dhl.de nach „PLZ eingeben“: Absender, Empfänger und die Orte im Verlauf (die Postleitzahl geht nur an DHL). Außerdem erkennt die App damit deine Adresse auf Briefumschlägen – sie gilt nie als Absender." = "Für DHL wie auf dhl.de nach „PLZ eingeben“: Absender, Empfänger und die Orte im Verlauf (die Postleitzahl geht nur an DHL). Außerdem erkennt die App damit deine Adresse auf Briefumschlägen – sie gilt nie als Absender.";
 "Für Verlauf und Umbenennen die Integration auf 1.5 aktualisieren." = "Für Verlauf und Umbenennen die Integration auf 1.5 aktualisieren.";
 "Für wen?" = "Für wen?";
@@ -269,6 +274,7 @@
 "Mär" = "Mär";
 "Mehr" = "Mehr";
 "Melden, wenn ein Paket seit 3 Tagen festhängt" = "Melden, wenn ein Paket seit 3 Tagen festhängt";
+"Merkmale auf dem Umschlag" = "Merkmale auf dem Umschlag";
 "Mi" = "Mi";
 "Mir (%1)" = "Mir (%1)";
 "Mit eigener Auswahl und eigenem Zugang – startet bei neu signierten Apps (Signulous) evtl. nicht." = "Mit eigener Auswahl und eigenem Zugang – startet bei neu signierten Apps (Signulous) evtl. nicht.";
@@ -294,6 +300,7 @@
 "Neuer Absender …" = "Neuer Absender …";
 "nicht erreichbar" = "nicht erreichbar";
 "Nichts gewählt" = "Nichts gewählt";
+"Nie als Absender" = "Nie als Absender";
 "Niemand gewählt" = "Niemand gewählt";
 "Niemandem" = "Niemandem";
 "Noch %1 Stopps" = "Noch %1 Stopps";
@@ -304,7 +311,6 @@
 "Noch keine Stationen bekannt." = "Noch keine Stationen bekannt.";
 "Noch keine Stationen bekannt. Den genauen Verlauf zeigt die Seite des Dienstes – oder unter Einstellungen → Direkt verfolgen einen Anbieter eintragen." = "Noch keine Stationen bekannt. Den genauen Verlauf zeigt die Seite des Dienstes – oder unter Einstellungen → Direkt verfolgen einen Anbieter eintragen.";
 "Noch nicht eingerichtet." = "Noch nicht eingerichtet.";
-"Noch nichts gelernt" = "Noch nichts gelernt";
 "Notiz" = "Notiz";
 "Notiz für den Haushalt und Foto" = "Notiz für den Haushalt und Foto";
 "Notiz nur auf diesem Gerät – zum Teilen die Integration auf 1.9 aktualisieren." = "Notiz nur auf diesem Gerät – zum Teilen die Integration auf 1.9 aktualisieren.";
@@ -352,7 +358,9 @@
 "Postfach" = "Postfach";
 "Postfach %1" = "Postfach %1";
 "Postfach jetzt lesen" = "Postfach jetzt lesen";
-"Postleitzahl, z. B. 22087" = "Postleitzahl, z. B. 22087";
+"Postfach-Nummer" = "Postfach-Nummer";
+"Postleitzahl des Absenders" = "Postleitzahl des Absenders";
+"Postleitzahl, z. B. 12345" = "Postleitzahl, z. B. 12345";
 "Problem bei der Zustellung" = "Problem bei der Zustellung";
 "Quelle" = "Quelle";
 "Route starten" = "Route starten";
@@ -389,9 +397,11 @@
 "Stand" = "Stand";
 "Stand %1" = "Stand %1";
 "Statistik" = "Statistik";
+"Stehen diese Merkmale auf dem Umschlag, erkennt die App den Absender. Beim Zuordnen eines Briefs lernt sie selbst dazu." = "Stehen diese Merkmale auf dem Umschlag, erkennt die App den Absender. Beim Zuordnen eines Briefs lernt sie selbst dazu.";
+"Stichwörter, mit Komma getrennt" = "Stichwörter, mit Komma getrennt";
 "Teilen" = "Teilen";
 "Telekommunikation" = "Telekommunikation";
-"Tippe bei einem Brief auf „Absender unbekannt“ und ordne ihn zu – daraus wird eine Regel." = "Tippe bei einem Brief auf „Absender unbekannt“ und ordne ihn zu – daraus wird eine Regel.";
+"Text auf dem Umschlag" = "Text auf dem Umschlag";
 "Tippen, um die neue Version zu laden und zu signieren." = "Tippen, um die neue Version zu laden und zu signieren.";
 "Token" = "Token";
 "Über" = "Über";

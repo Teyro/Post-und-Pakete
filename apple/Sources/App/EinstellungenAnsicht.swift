@@ -36,7 +36,7 @@ struct EinstellungenAnsicht: View {
             }
 
             Section {
-                TextField(T("Postleitzahl, z. B. 22087"), text: $e.plz)
+                TextField(T("Postleitzahl, z. B. 12345"), text: $e.plz)
                     #if os(iOS)
                     .keyboardType(.numberPad)
                     #endif
@@ -83,7 +83,7 @@ struct EinstellungenAnsicht: View {
                 Section {
                     Toggle(T("Werbung kennzeichnen"), isOn: $e.werbungKennzeichnen)
                     NavigationLink { RegelnAnsicht(kern: kern) } label: {
-                        LabeledContent(T("Gelernte Absender"), value: "\(kern.aktiveRegeln.count)")
+                        LabeledContent(T("Erkennung verbessern"), value: "\(kern.aktiveRegeln.count + kern.nieRegeln.count)")
                     }
                 } header: {
                     Text(T("Absender von Briefen"))

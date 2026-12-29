@@ -45,7 +45,9 @@ final class Kern {
     @ObservationIgnored private var plzZaehler: [String: Int] = [:]
     /// Gelernte Absender-Regeln (über Home Assistant mit den anderen Geräten abgeglichen; gelöschte bleiben als „gelöscht“)
     private(set) var regeln: [AbsenderRegel] = Speicher.lesen("regeln.json") ?? []
-    var aktiveRegeln: [AbsenderRegel] { regeln.filter { !$0.geloescht } }
+    var aktiveRegeln: [AbsenderRegel] { regeln.filter { !$0.geloescht && !$0.istNie } }
+    /// Texte, die nie Absender sind
+    var nieRegeln: [AbsenderRegel] { regeln.filter { !$0.geloescht && $0.istNie } }
     private(set) var laedt = false
     private(set) var fehler = ""
     /// Fehler der Anbieter beim letzten direkten Abruf (Anbieter → Text)
@@ -99,11 +101,13 @@ final class Kern {
     /// Angekündigte Briefe (nur mit Home Assistant)
     /// Briefe – ohne Absender aus der Mail mit dem vom Umschlag erkannten
     var alleBriefe: [Brief] {
-        let erkannt = erkannteAbsender, e = erkennungen
-        return (daten?.briefe ?? []).map { b in
+        let erkannt = erkannteAbsender, e = erkennungen, nie = nieRegeln
+        return (daten?.briefe ?? []).map { brief in
+            var b = brief
+            if AbsenderErkennung.ausgeschlossen(b.absender, nie) { b.absender = "" }
             var x = b
             if let r = e[b.id], r.quelle == "hand" || (b.absender.isEmpty && r.sicher) { x.absender = r.name }
-            else if b.absender.isEmpty, let a = erkannt[b.id] { x.absender = a }
+            else if b.absender.isEmpty, let a = erkannt[b.id], !AbsenderErkennung.ausgeschlossen(a, nie) { x.absender = a }
             return x
         }
     }
@@ -573,12 +577,35 @@ final class Kern {
 
     private static func vereint(_ a: [String], _ b: [String]) -> [String] { a + b.filter { !a.contains($0) } }
 
+    /// Regel aus den Einstellungen (neu oder geändert): gilt sofort für alle Briefe, auch auf den anderen Geräten
+    func regelSichern(_ r: AbsenderRegel) async {
+        var neu = r
+        neu.zeit = Date()
+        regeln = [neu] + regeln.filter { $0.id != neu.id }
+        Speicher.schreiben(regeln, "regeln.json")
+        var namen = neuBewerten()
+        erkennungSpeichern()
+        widgetsSchreiben()
+        guard einstellungen.eingerichtet, !vorschau else { return }
+        // Ausgeschlossene Namen auch in Home Assistant ersetzen (Absender aus der Mail lässt die Integration stehen)
+        for b in daten?.briefe ?? [] where AbsenderErkennung.ausgeschlossen(b.absender, nieRegeln) {
+            let e = erkennungen[b.id]
+            namen.append((b.id, e?.sicher == true ? e?.name ?? "" : ""))
+        }
+        let ha = ha
+        _ = try? await ha.ablageSenden(archiv: [:], regeln: [neu])
+        for (id, name) in namen { try? await ha.briefAbsender(id, name) }
+    }
+
     /// Gelernte Regel löschen (auch auf den anderen Geräten)
     func regelLoeschen(_ r: AbsenderRegel) {
         guard let i = regeln.firstIndex(where: { $0.id == r.id }) else { return }
         var weg = regeln[i]; weg.geloescht = true; weg.zeit = Date()
         regeln[i] = weg
         Speicher.schreiben(regeln, "regeln.json")
+        neuBewerten()
+        erkennungSpeichern()
+        widgetsSchreiben()
         let ha = ha
         if einstellungen.eingerichtet && !vorschau { Task { _ = try? await ha.ablageSenden(archiv: [:], regeln: [weg]) } }
     }
@@ -587,7 +614,7 @@ final class Kern {
     @discardableResult
     private func neuBewerten() -> [(String, String)] {
         var neu: [(String, String)] = []
-        let r = aktiveRegeln, plz = eigenePLZ
+        let r = regeln, plz = eigenePLZ
         for (id, z) in zeilen where erkennungen[id]?.quelle != "hand" {
             guard let e = AbsenderErkennung.erkennen(z, regeln: r, eigenePLZ: plz) else { erkennungen[id] = nil; continue }
             if e.sicher && erkennungen[id]?.sicher != true && daten?.briefe.first(where: { $0.id == id })?.absender.isEmpty == true { neu.append((id, e.name)) }
@@ -760,7 +787,7 @@ final class Kern {
             let z = await Task.detached(priority: .utility, operation: { AbsenderErkennung.zeilen(ausBild: bild) }).value
             guard !z.isEmpty else { continue }
             zeilen[b.id] = z
-            guard let e = AbsenderErkennung.erkennen(z, regeln: aktiveRegeln, eigenePLZ: eigenePLZ) else { continue }
+            guard let e = AbsenderErkennung.erkennen(z, regeln: regeln, eigenePLZ: eigenePLZ) else { continue }
             if let p = e.empfaengerPLZ { plzZaehler[p, default: 0] += 1 }
             erkennungen[b.id] = e
             if b.absender.isEmpty && e.sicher { try? await ha.briefAbsender(b.id, e.name) }
